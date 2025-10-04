@@ -6741,6 +6741,86 @@ LaunchpadProMK3.cleanupPage0SidepadFlashing = function (deckNum) {
   }
 }
 /**
+ * helper function to perform beatjump pad flashing logic
+ * MARK: performBeatjumpFlashing()
+ * @param {number} deckNum - deck number (1-4)
+ * @returns {void}
+ */
+LaunchpadProMK3.performBeatjumpFlashing = function(deckNum) {
+  // only flash on pages 1 (one-deck mixed) or 2 (beatjump)
+  if (LaunchpadProMK3.currentPage !== 1 && LaunchpadProMK3.currentPage !== 2) { return; }
+  // on page 1, only flash for the currently selected deck
+  if (LaunchpadProMK3.currentPage === 1 && LaunchpadProMK3.oneDeckCurrent && deckNum !== LaunchpadProMK3.oneDeckCurrent) { return; }
+  
+  // for each pad, check if it should flash based on its beatjump amount
+  const isOneDeckMixedPage = (LaunchpadProMK3.currentPage === 1);
+  let pads = LaunchpadProMK3.decks[deckNum].pads;
+  let targetCount = isOneDeckMixedPage ? 16 : (pads && Array.isArray(pads) ? pads.length : 0);
+  for (let i = 0; i < targetCount; i++) {
+    let padAddress = isOneDeckMixedPage ? LaunchpadProMK3.mainpadAddresses[32 + i] : pads[i];
+    let beatjumpControl = LaunchpadProMK3.beatjumpControls[i];
+    
+    if (!beatjumpControl) {
+      continue;
+    }
+    
+    // page 2: flash only top row of the deck slice; page 1: flash both beatjump rows (32..47)
+    if (!isOneDeckMixedPage) {
+      let isTopRow = i >= pads.length - 8;
+      if (!isTopRow) { continue; }
+    }
+    
+    // extract the beat amount from the control name (e.g., "beatjump_4_forward" -> 4)
+    let beatAmount = 1; // default
+    let match = beatjumpControl.match(/beatjump_(\d+)_/);
+    if (match) {
+      beatAmount = parseInt(match[1]);
+    }
+    
+    // store original color if not already stored
+    if (!LaunchpadProMK3.decks[deckNum].beatjumpOriginalColors[padAddress]) {
+      // get current pad color from the gradient setup
+      let deckColour = LaunchpadProMK3.decks[deckNum].deckColour;
+      let deckRgb = LaunchpadProMK3.hexToRGB(deckColour);
+      let gradStartA = [127, 20, 20];
+      let gradEndA = deckRgb;
+      let gradStartB = [20, 20, 127];
+      let gradEndB = deckRgb;
+      let gradLength = 8; // fixed to 8 per row
+      let gradA = LaunchpadProMK3.gradientCalculate(gradStartA, gradEndA, gradLength);
+      let gradB = LaunchpadProMK3.gradientCalculate(gradStartB, gradEndB, gradLength);
+      let gradBoth = gradA.concat(gradB);
+      let originalColor = gradBoth[i] || deckRgb;
+      LaunchpadProMK3.decks[deckNum].beatjumpOriginalColors[padAddress] = originalColor;
+    }
+    
+    let originalColor = LaunchpadProMK3.decks[deckNum].beatjumpOriginalColors[padAddress];
+    
+    // check if current beat is a multiple of this pad's beat amount
+    if (LaunchpadProMK3.decks[deckNum].beatjumpBeatCounter % beatAmount === 0) {
+      // flash the pad (briefly darken it)
+      // check if this is the 16-beat pad on a 16-beat boundary for darker flash
+      let is16BeatPadOn16Beat = (beatAmount === 16) && (LaunchpadProMK3.decks[deckNum].beatjumpBeatCounter % 16 === 0);
+      let flashRatio = is16BeatPadOn16Beat ? 0.30 : 0.60; // much darker only for 16-beat pad on 16-beat markers
+      let flashColor = LaunchpadProMK3.darkenRGBColour(originalColor, flashRatio);
+      LaunchpadProMK3.sendRGB(padAddress, flashColor[0], flashColor[1], flashColor[2]);
+      
+      // schedule restore to bright after brief flash
+      engine.beginTimer(50, function() {
+        LaunchpadProMK3.sendRGB(padAddress, originalColor[0], originalColor[1], originalColor[2]);
+      }, true);
+      
+      let beatMarkerInfo = is16BeatPadOn16Beat ? " [16-BEAT PAD DARK FLASH]" : "";
+      LOG.debug("performBeatjumpFlashing: deck " + C.O + deckNum + C.RE + " pad " + C.O + padAddress + C.RE + " flashing (beat " + C.O + LaunchpadProMK3.decks[deckNum].beatjumpBeatCounter + C.RE + " % " + C.O + beatAmount + C.RE + " = 0)" + beatMarkerInfo, C.G);
+    } else {
+      // ensure pad stays at full brightness
+      LaunchpadProMK3.sendRGB(padAddress, originalColor[0], originalColor[1], originalColor[2]);
+    }
+  }
+};
+
+
+/**
  * setup beat-synchronized flashing for beatjump page
  * MARK: setupBeatjumpFlashing()
  * @param {number} deckNum - deck number (1-4)
@@ -6749,30 +6829,26 @@ LaunchpadProMK3.cleanupPage0SidepadFlashing = function (deckNum) {
 LaunchpadProMK3.setupBeatjumpFlashing = function (deckNum) {
   LOG.debug("setupBeatjumpFlashing(" + C.O + deckNum + C.G + ")", 1, 0, null, C.G);
   
-  // Only set up if not already connected
+  // only set up if not already connected
   if (!LaunchpadProMK3.decks[deckNum].beatjumpBeatConnection) {
     let channel = "[Channel" + deckNum + "]";
     
-    // Initialize beat counter for this deck
+    // initialize beat counter for this deck
     if (!LaunchpadProMK3.decks[deckNum].beatjumpBeatCounter) {
       LaunchpadProMK3.decks[deckNum].beatjumpBeatCounter = 0;
     }
     
-    // Store original colors for each pad to restore after flashing
+    // store original colors for each pad to restore after flashing
     if (!LaunchpadProMK3.decks[deckNum].beatjumpOriginalColors) {
       LaunchpadProMK3.decks[deckNum].beatjumpOriginalColors = {};
     }
     
+    // connection for when track is playing - uses beat_active for precision
     LaunchpadProMK3.decks[deckNum].beatjumpBeatConnection = engine.makeConnection(
       channel,
       "beat_active",
       function (value, group, control) {
-        // Only flash on pages 1 (one-deck mixed) or 2 (beatjump)
-        if (LaunchpadProMK3.currentPage !== 1 && LaunchpadProMK3.currentPage !== 2) { return; }
-        // On page 1, only flash for the currently selected deck
-        if (LaunchpadProMK3.currentPage === 1 && LaunchpadProMK3.oneDeckCurrent && deckNum !== LaunchpadProMK3.oneDeckCurrent) { return; }
-        
-        // Check if track is loaded and playing
+        // check if track is loaded and playing
         const trackLoaded = engine.getValue(group, "track_loaded");
         const isPlaying = engine.getValue(group, "play");
         
@@ -6780,81 +6856,75 @@ LaunchpadProMK3.setupBeatjumpFlashing = function (deckNum) {
           return;
         }
         
-        // Increment beat counter on each beat
+        // increment beat counter on each beat
         if (value === 1) {
           LaunchpadProMK3.decks[deckNum].beatjumpBeatCounter++;
-          
-          // For each pad, check if it should flash based on its beatjump amount
-          const isOneDeckMixedPage = (LaunchpadProMK3.currentPage === 1);
-          let pads = LaunchpadProMK3.decks[deckNum].pads;
-          let targetCount = isOneDeckMixedPage ? 16 : (pads && Array.isArray(pads) ? pads.length : 0);
-          for (let i = 0; i < targetCount; i++) {
-            let padAddress = isOneDeckMixedPage ? LaunchpadProMK3.mainpadAddresses[32 + i] : pads[i];
-            let beatjumpControl = LaunchpadProMK3.beatjumpControls[i];
-            
-            if (!beatjumpControl) {
-              continue;
-            }
-            
-            // Page 2: flash only top row of the deck slice; Page 1: flash both beatjump rows (32..47)
-            if (!isOneDeckMixedPage) {
-              let isTopRow = i >= pads.length - 8;
-              if (!isTopRow) { continue; }
-            }
-            
-            // Extract the beat amount from the control name (e.g., "beatjump_4_forward" -> 4)
-            let beatAmount = 1; // default
-            let match = beatjumpControl.match(/beatjump_(\d+)_/);
-            if (match) {
-              beatAmount = parseInt(match[1]);
-            }
-            
-            // Check if current beat is a multiple of this pad's beat amount
-            if (LaunchpadProMK3.decks[deckNum].beatjumpBeatCounter % beatAmount === 0) {
-              // Store original color if not already stored
-              if (!LaunchpadProMK3.decks[deckNum].beatjumpOriginalColors[padAddress]) {
-                // Get current pad color from the gradient setup
-                let deckColour = LaunchpadProMK3.decks[deckNum].deckColour;
-                let deckRgb = LaunchpadProMK3.hexToRGB(deckColour);
-                let gradStartA = [127, 20, 20];
-                let gradEndA = deckRgb;
-                let gradStartB = [20, 20, 127];
-                let gradEndB = deckRgb;
-                let gradLength = 8; // fixed to 8 per row
-                let gradA = LaunchpadProMK3.gradientCalculate(gradStartA, gradEndA, gradLength);
-                let gradB = LaunchpadProMK3.gradientCalculate(gradStartB, gradEndB, gradLength);
-                let gradBoth = gradA.concat(gradB);
-                let originalColor = gradBoth[i] || deckRgb;
-                LaunchpadProMK3.decks[deckNum].beatjumpOriginalColors[padAddress] = originalColor;
-              }
-              
-              // Flash the pad (darken it) - will stay dimmed until next beat
-              let originalColor = LaunchpadProMK3.decks[deckNum].beatjumpOriginalColors[padAddress];
-              
-              // Check if this is the 16-beat pad on a 16-beat boundary for darker flash
-              let is16BeatPadOn16Beat = (beatAmount === 16) && (LaunchpadProMK3.decks[deckNum].beatjumpBeatCounter % 16 === 0);
-              let flashRatio = is16BeatPadOn16Beat ? 0.30 : 0.60; // Much darker only for 16-beat pad on 16-beat markers
-              let flashColor = LaunchpadProMK3.darkenRGBColour(originalColor, flashRatio);
-              LaunchpadProMK3.sendRGB(padAddress, flashColor[0], flashColor[1], flashColor[2]);
-              
-              let beatMarkerInfo = is16BeatPadOn16Beat ? " [16-BEAT PAD DARK FLASH]" : "";
-              LOG.debug("setupBeatjumpFlashing: Deck " + C.O + deckNum + C.RE + " pad " + C.O + padAddress + C.RE + " flashing (beat " + C.O + LaunchpadProMK3.decks[deckNum].beatjumpBeatCounter + C.RE + " % " + C.O + beatAmount + C.RE + " = 0)" + beatMarkerInfo, C.G);
-            } else {
-              // Restore original color if this beat doesn't trigger a flash
-              if (LaunchpadProMK3.decks[deckNum].beatjumpOriginalColors[padAddress]) {
-                let originalColor = LaunchpadProMK3.decks[deckNum].beatjumpOriginalColors[padAddress];
-                LaunchpadProMK3.sendRGB(padAddress, originalColor[0], originalColor[1], originalColor[2]);
-              }
-            }
-          }
+          LaunchpadProMK3.performBeatjumpFlashing(deckNum);
         }
-        // Remove the else if (value === 0) block - no longer restore colors on beat end
       }
     );
     
+    // connection for play state changes - to sync beat counter and manage timer
+    LaunchpadProMK3.decks[deckNum].beatjumpPlayConnection = engine.makeConnection(
+      channel,
+      "play",
+      function(value, group, control) {
+        const trackLoaded = engine.getValue(group, "track_loaded");
+        if (trackLoaded !== 1) return;
+        
+        if (value === 1) {
+          // playback started - sync beat counter to current position
+          const playPosition = engine.getValue(group, "playposition");
+          const trackSamples = engine.getValue(group, "track_samples");
+          const sampleRate = engine.getValue(group, "track_samplerate");
+          const bpm = engine.getValue(group, "bpm");
+          
+          if (trackSamples > 0 && sampleRate > 0 && bpm > 0) {
+            const currentSample = playPosition * trackSamples;
+            const currentSeconds = currentSample / sampleRate;
+            const beatsPerSecond = bpm / 60;
+            const currentBeat = Math.floor(currentSeconds * beatsPerSecond);
+            LaunchpadProMK3.decks[deckNum].beatjumpBeatCounter = currentBeat;
+            LOG.debug("beatjump play started: synced beat counter to " + C.O + currentBeat + C.RE + " for deck " + deckNum, C.G);
+          }
+          
+          // stop timer when playing
+          if (LaunchpadProMK3.decks[deckNum].beatjumpTimer) {
+            engine.stopTimer(LaunchpadProMK3.decks[deckNum].beatjumpTimer);
+            LaunchpadProMK3.decks[deckNum].beatjumpTimer = null;
+            LOG.debug("beatjump: stopped timer for deck " + deckNum + " (now playing)", C.Y);
+          }
+        } else {
+          // playback stopped - start timer for visual feedback
+          const bpm = engine.getValue(group, "bpm");
+          if (bpm > 0 && !LaunchpadProMK3.decks[deckNum].beatjumpTimer) {
+            const beatInterval = Math.round(60000 / bpm); // ms per beat
+            LaunchpadProMK3.decks[deckNum].beatjumpTimer = engine.beginTimer(beatInterval, function() {
+              // only continue if still stopped and track loaded
+              const stillStopped = engine.getValue(group, "play") !== 1;
+              const stillLoaded = engine.getValue(group, "track_loaded") === 1;
+              if (stillStopped && stillLoaded) {
+                LaunchpadProMK3.decks[deckNum].beatjumpBeatCounter++;
+                LaunchpadProMK3.performBeatjumpFlashing(deckNum);
+              }
+            }, false);
+            LOG.debug("beatjump: started timer (" + beatInterval + "ms) for deck " + deckNum + " (stopped at beat " + LaunchpadProMK3.decks[deckNum].beatjumpBeatCounter + ")", C.G);
+          }
+        }
+      }
+    );
+    
+    // trigger initial sync/timer setup based on current state
+    const isPlaying = engine.getValue(channel, "play");
+    const trackLoaded = engine.getValue(channel, "track_loaded");
+    if (trackLoaded === 1 && isPlaying !== 1) {
+      // trigger the play connection manually to start timer
+      LaunchpadProMK3.decks[deckNum].beatjumpPlayConnection.trigger();
+    }
+    
     LOG.debug("setupBeatjumpFlashing(" + C.O + deckNum + C.G + "): set up beat flashing for beatjump page", C.G);
   } else {
-    LOG.debug("setupBeatjumpFlashing: Connection already exists for deck " + deckNum, C.Y);
+    LOG.debug("setupBeatjumpFlashing: connection already exists for deck " + deckNum, C.Y);
   }
 };
 
@@ -6865,12 +6935,130 @@ LaunchpadProMK3.setupBeatjumpFlashing = function (deckNum) {
  * @returns {void}
  */
 LaunchpadProMK3.cleanupBeatjumpFlashing = function (deckNum) {
-  if (LaunchpadProMK3.decks[deckNum] && LaunchpadProMK3.decks[deckNum].beatjumpBeatConnection) {
-    LaunchpadProMK3.decks[deckNum].beatjumpBeatConnection.disconnect();
-    LaunchpadProMK3.decks[deckNum].beatjumpBeatConnection = null;
+  if (LaunchpadProMK3.decks[deckNum]) {
+    // clean up beat_active connection
+    if (LaunchpadProMK3.decks[deckNum].beatjumpBeatConnection) {
+      LaunchpadProMK3.decks[deckNum].beatjumpBeatConnection.disconnect();
+      LaunchpadProMK3.decks[deckNum].beatjumpBeatConnection = null;
+    }
+    // clean up play state connection
+    if (LaunchpadProMK3.decks[deckNum].beatjumpPlayConnection) {
+      LaunchpadProMK3.decks[deckNum].beatjumpPlayConnection.disconnect();
+      LaunchpadProMK3.decks[deckNum].beatjumpPlayConnection = null;
+    }
+    // stop timer if running
+    if (LaunchpadProMK3.decks[deckNum].beatjumpTimer) {
+      engine.stopTimer(LaunchpadProMK3.decks[deckNum].beatjumpTimer);
+      LaunchpadProMK3.decks[deckNum].beatjumpTimer = null;
+    }
     LaunchpadProMK3.decks[deckNum].beatjumpBeatCounter = 0;
     LaunchpadProMK3.decks[deckNum].beatjumpOriginalColors = {};
     LOG.debug("cleanupBeatjumpFlashing(" + C.O + deckNum + C.G + "): cleaned up beatjump beat connection for deck " + C.O + deckNum, C.G);
+  }
+};
+
+
+/**
+ * helper function to perform loop pad flashing logic
+ * MARK: performOneDeckLoopFlashing()
+ * @param {number} deckNum - deck number (1-4)
+ * @returns {void}
+ */
+LaunchpadProMK3.performOneDeckLoopFlashing = function(deckNum) {
+  // only flash on page 1 (one-deck mixed)
+  if (LaunchpadProMK3.currentPage !== 1) { return; }
+  // only flash for the currently selected deck
+  if (LaunchpadProMK3.oneDeckCurrent && deckNum !== LaunchpadProMK3.oneDeckCurrent) { return; }
+  
+  // target loop lengths to flash: 4, 8, and 16 beats
+  const targetLoopSizes = ["4", "8", "16"];
+  const loopJumpSizes = LaunchpadProMK3.loopJumpSizes || [];
+  
+  // process all 32 loop pads (rows 1-4, positions 0-31)
+  for (let gridPosition = 0; gridPosition < 32; gridPosition++) {
+    const padAddress = LaunchpadProMK3.mainpadAddresses[gridPosition];
+    const rowIndex = Math.floor(gridPosition / 8);   // 0-3
+    const colIndex = gridPosition % 8;               // 0-7
+    
+    // use the same mapping logic as handleLoopControl
+    const isReverse = (rowIndex >= 0 && rowIndex <= 1);
+    const rowWithinDir = isReverse ? rowIndex : (rowIndex - 2);
+    
+    let sizeIndex;
+    if (isReverse) {
+      if (rowWithinDir === 0) {
+        sizeIndex = 0 + colIndex;            // top outer row: 0..7 (large->small)
+      } else {
+        sizeIndex = 8 + (7 - colIndex);      // top inner row: 8..15, flipped so rightmost is largest
+      }
+    } else {
+      if (rowWithinDir === 0) {
+        sizeIndex = 8 + (7 - colIndex);      // bottom outer row: 8..15, flipped so rightmost is largest
+      } else {
+        sizeIndex = 0 + colIndex;            // bottom inner row: 0..7
+      }
+    }
+    
+    if (sizeIndex >= loopJumpSizes.length) continue;
+    const loopSize = loopJumpSizes[sizeIndex];
+    
+    // only flash target loop sizes (4, 8, 16 beats) and avoid duplicate positions
+    if (!targetLoopSizes.includes(loopSize)) continue;
+    
+    // skip duplicate "4" at index 8 - only use the one at index 7
+    if (loopSize === "4" && sizeIndex === 8) continue;
+    
+    const beatAmount = parseInt(loopSize);
+    if (isNaN(beatAmount)) continue;
+    
+    // store original color if not already stored
+    if (!LaunchpadProMK3.decks[deckNum].loopOriginalColors[padAddress]) {
+      // get current pad color based on row (reverse vs forward gradients)
+      const deckObj = LaunchpadProMK3.decks[deckNum];
+      const deckColour = deckObj && deckObj.deckColour ? deckObj.deckColour : 0xFFFFFF;
+      const deckRgb = LaunchpadProMK3.hexToRGB(deckColour);
+      
+      let originalColor;
+      if (rowIndex >= 0 && rowIndex <= 1) {
+        // reverse loops (rows 1-2): use reverse palette
+        const palRev = LaunchpadProMK3.getLoopGradientPalette(deckRgb, 5);
+        const gradA = LaunchpadProMK3.gradientCalculate(palRev.gradStartA, palRev.gradEndA, 8);
+        const gradB = LaunchpadProMK3.gradientCalculate(palRev.gradStartB, palRev.gradEndB, 8);
+        const gradBoth = gradA.concat(gradB);
+        originalColor = gradBoth[gridPosition] || deckRgb;
+      } else {
+        // forward loops (rows 3-4): use forward palette
+        const palFwd = LaunchpadProMK3.getLoopGradientPalette(deckRgb, 1);
+        const gradA = LaunchpadProMK3.gradientCalculate(palFwd.gradStartA, palFwd.gradEndA, 8);
+        const gradB = LaunchpadProMK3.gradientCalculate(palFwd.gradStartB, palFwd.gradEndB, 8);
+        const gradBoth = gradA.concat(gradB);
+        originalColor = gradBoth[gridPosition - 16] || deckRgb;
+      }
+      LaunchpadProMK3.decks[deckNum].loopOriginalColors[padAddress] = originalColor;
+    }
+    
+    let originalColor = LaunchpadProMK3.decks[deckNum].loopOriginalColors[padAddress];
+    
+    // check if current beat is a multiple of this pad's beat amount
+    if (LaunchpadProMK3.decks[deckNum].loopBeatCounter % beatAmount === 0) {
+      // flash the pad (briefly darken it)
+      // special handling for 16-beat pads on 16-beat boundaries (darker flash)
+      let is16BeatPadOn16Beat = (beatAmount === 16) && (LaunchpadProMK3.decks[deckNum].loopBeatCounter % 16 === 0);
+      let flashRatio = is16BeatPadOn16Beat ? 0.30 : 0.60; // much darker only for 16-beat pad on 16-beat markers
+      let flashColor = LaunchpadProMK3.darkenRGBColour(originalColor, flashRatio);
+      LaunchpadProMK3.sendRGB(padAddress, flashColor[0], flashColor[1], flashColor[2]);
+      
+      // schedule restore to bright after brief flash
+      engine.beginTimer(50, function() {
+        LaunchpadProMK3.sendRGB(padAddress, originalColor[0], originalColor[1], originalColor[2]);
+      }, true);
+      
+      let beatMarkerInfo = is16BeatPadOn16Beat ? " [16-BEAT PAD DARK FLASH]" : "";
+      LOG.debug("performOneDeckLoopFlashing: deck " + C.O + deckNum + C.RE + " pad " + C.O + padAddress + C.RE + " (row " + rowIndex + " col " + colIndex + " sizeIndex " + sizeIndex + " size " + loopSize + " " + (isReverse ? "REVERSE" : "FORWARD") + ") flashing (beat " + C.O + LaunchpadProMK3.decks[deckNum].loopBeatCounter + C.RE + " % " + C.O + beatAmount + C.RE + " = 0)" + beatMarkerInfo, C.G);
+    } else {
+      // ensure pad stays at full brightness
+      LaunchpadProMK3.sendRGB(padAddress, originalColor[0], originalColor[1], originalColor[2]);
+    }
   }
 };
 
@@ -6884,30 +7072,26 @@ LaunchpadProMK3.cleanupBeatjumpFlashing = function (deckNum) {
 LaunchpadProMK3.setupOneDeckLoopFlashing = function (deckNum) {
   LOG.debug("setupOneDeckLoopFlashing(" + C.O + deckNum + C.G + ")", 1, 0, null, C.G);
   
-  // Only set up if not already connected
+  // only set up if not already connected
   if (!LaunchpadProMK3.decks[deckNum].loopBeatConnection) {
     let channel = "[Channel" + deckNum + "]";
     
-    // Initialize beat counter for this deck (separate from beatjump counter)
+    // initialize beat counter for this deck (separate from beatjump counter)
     if (!LaunchpadProMK3.decks[deckNum].loopBeatCounter) {
       LaunchpadProMK3.decks[deckNum].loopBeatCounter = 0;
     }
     
-    // Store original colors for each pad to restore after flashing
+    // store original colors for each pad to restore after flashing
     if (!LaunchpadProMK3.decks[deckNum].loopOriginalColors) {
       LaunchpadProMK3.decks[deckNum].loopOriginalColors = {};
     }
     
+    // connection for when track is playing - uses beat_active for precision
     LaunchpadProMK3.decks[deckNum].loopBeatConnection = engine.makeConnection(
       channel,
       "beat_active",
       function (value, group, control) {
-        // Only flash on page 1 (one-deck mixed)
-        if (LaunchpadProMK3.currentPage !== 1) { return; }
-        // Only flash for the currently selected deck
-        if (LaunchpadProMK3.oneDeckCurrent && deckNum !== LaunchpadProMK3.oneDeckCurrent) { return; }
-        
-        // Check if track is loaded and playing
+        // check if track is loaded and playing
         const trackLoaded = engine.getValue(group, "track_loaded");
         const isPlaying = engine.getValue(group, "play");
         
@@ -6915,105 +7099,75 @@ LaunchpadProMK3.setupOneDeckLoopFlashing = function (deckNum) {
           return;
         }
         
-        // Increment beat counter on each beat
+        // increment beat counter on each beat
         if (value === 1) {
           LaunchpadProMK3.decks[deckNum].loopBeatCounter++;
+          LaunchpadProMK3.performOneDeckLoopFlashing(deckNum);
+        }
+      }
+    );
+    
+    // connection for play state changes - to sync beat counter and manage timer
+    LaunchpadProMK3.decks[deckNum].loopPlayConnection = engine.makeConnection(
+      channel,
+      "play",
+      function(value, group, control) {
+        const trackLoaded = engine.getValue(group, "track_loaded");
+        if (trackLoaded !== 1) return;
+        
+        if (value === 1) {
+          // playback started - sync beat counter to current position
+          const playPosition = engine.getValue(group, "playposition");
+          const trackSamples = engine.getValue(group, "track_samples");
+          const sampleRate = engine.getValue(group, "track_samplerate");
+          const bpm = engine.getValue(group, "bpm");
           
-          // Target loop lengths to flash: 4, 8, and 16 beats
-          const targetLoopSizes = ["4", "8", "16"];
-          const loopJumpSizes = LaunchpadProMK3.loopJumpSizes || [];
+          if (trackSamples > 0 && sampleRate > 0 && bpm > 0) {
+            const currentSample = playPosition * trackSamples;
+            const currentSeconds = currentSample / sampleRate;
+            const beatsPerSecond = bpm / 60;
+            const currentBeat = Math.floor(currentSeconds * beatsPerSecond);
+            LaunchpadProMK3.decks[deckNum].loopBeatCounter = currentBeat;
+            LOG.debug("loop play started: synced beat counter to " + C.O + currentBeat + C.RE + " for deck " + deckNum, C.G);
+          }
           
-          // Process all 32 loop pads (rows 1-4, positions 0-31)
-          for (let gridPosition = 0; gridPosition < 32; gridPosition++) {
-            const padAddress = LaunchpadProMK3.mainpadAddresses[gridPosition];
-            const rowIndex = Math.floor(gridPosition / 8);   // 0-3
-            const colIndex = gridPosition % 8;               // 0-7
-            
-            // Use the same mapping logic as handleLoopControl
-            const isReverse = (rowIndex >= 0 && rowIndex <= 1);
-            const rowWithinDir = isReverse ? rowIndex : (rowIndex - 2);
-            
-            let sizeIndex;
-            if (isReverse) {
-              if (rowWithinDir === 0) {
-                sizeIndex = 0 + colIndex;            // top outer row: 0..7 (large->small)
-              } else {
-                sizeIndex = 8 + (7 - colIndex);      // top inner row: 8..15, flipped so rightmost is largest
+          // stop timer when playing
+          if (LaunchpadProMK3.decks[deckNum].loopTimer) {
+            engine.stopTimer(LaunchpadProMK3.decks[deckNum].loopTimer);
+            LaunchpadProMK3.decks[deckNum].loopTimer = null;
+            LOG.debug("loop: stopped timer for deck " + deckNum + " (now playing)", C.Y);
+          }
+        } else {
+          // playback stopped - start timer for visual feedback
+          const bpm = engine.getValue(group, "bpm");
+          if (bpm > 0 && !LaunchpadProMK3.decks[deckNum].loopTimer) {
+            const beatInterval = Math.round(60000 / bpm); // ms per beat
+            LaunchpadProMK3.decks[deckNum].loopTimer = engine.beginTimer(beatInterval, function() {
+              // only continue if still stopped and track loaded
+              const stillStopped = engine.getValue(group, "play") !== 1;
+              const stillLoaded = engine.getValue(group, "track_loaded") === 1;
+              if (stillStopped && stillLoaded) {
+                LaunchpadProMK3.decks[deckNum].loopBeatCounter++;
+                LaunchpadProMK3.performOneDeckLoopFlashing(deckNum);
               }
-            } else {
-              if (rowWithinDir === 0) {
-                sizeIndex = 8 + (7 - colIndex);      // bottom outer row: 8..15, flipped so rightmost is largest
-              } else {
-                sizeIndex = 0 + colIndex;            // bottom inner row: 0..7
-              }
-            }
-            
-            if (sizeIndex >= loopJumpSizes.length) continue;
-            const loopSize = loopJumpSizes[sizeIndex];
-            
-            // Only flash target loop sizes (4, 8, 16 beats) and avoid duplicate positions
-            if (!targetLoopSizes.includes(loopSize)) continue;
-            
-            // Skip duplicate "4" at index 8 - only use the one at index 7
-            if (loopSize === "4" && sizeIndex === 8) continue;
-            
-            const beatAmount = parseInt(loopSize);
-            if (isNaN(beatAmount)) continue;
-            
-            // Check if current beat is a multiple of this pad's beat amount
-            if (LaunchpadProMK3.decks[deckNum].loopBeatCounter % beatAmount === 0) {
-              // Store original color if not already stored
-              if (!LaunchpadProMK3.decks[deckNum].loopOriginalColors[padAddress]) {
-                // Get current pad color based on row (reverse vs forward gradients)
-                const deckObj = LaunchpadProMK3.decks[deckNum];
-                const deckColour = deckObj && deckObj.deckColour ? deckObj.deckColour : 0xFFFFFF;
-                const deckRgb = LaunchpadProMK3.hexToRGB(deckColour);
-                
-                let originalColor;
-                if (rowIndex >= 0 && rowIndex <= 1) {
-                  // Reverse loops (rows 1-2): use reverse palette
-                  const palRev = LaunchpadProMK3.getLoopGradientPalette(deckRgb, 5);
-                  const gradA = LaunchpadProMK3.gradientCalculate(palRev.gradStartA, palRev.gradEndA, 8);
-                  const gradB = LaunchpadProMK3.gradientCalculate(palRev.gradStartB, palRev.gradEndB, 8);
-                  const gradBoth = gradA.concat(gradB);
-                  originalColor = gradBoth[gridPosition] || deckRgb;
-                } else {
-                  // Forward loops (rows 3-4): use forward palette
-                  const palFwd = LaunchpadProMK3.getLoopGradientPalette(deckRgb, 1);
-                  const gradA = LaunchpadProMK3.gradientCalculate(palFwd.gradStartA, palFwd.gradEndA, 8);
-                  const gradB = LaunchpadProMK3.gradientCalculate(palFwd.gradStartB, palFwd.gradEndB, 8);
-                  const gradBoth = gradA.concat(gradB);
-                  originalColor = gradBoth[gridPosition - 16] || deckRgb;
-                }
-                LaunchpadProMK3.decks[deckNum].loopOriginalColors[padAddress] = originalColor;
-              }
-              
-              // Flash the pad (darken it)
-              let originalColor = LaunchpadProMK3.decks[deckNum].loopOriginalColors[padAddress];
-              
-              // Special handling for 16-beat pads on 16-beat boundaries (darker flash)
-              let is16BeatPadOn16Beat = (beatAmount === 16) && (LaunchpadProMK3.decks[deckNum].loopBeatCounter % 16 === 0);
-              let flashRatio = is16BeatPadOn16Beat ? 0.30 : 0.60; // Much darker only for 16-beat pad on 16-beat markers
-              let flashColor = LaunchpadProMK3.darkenRGBColour(originalColor, flashRatio);
-              LaunchpadProMK3.sendRGB(padAddress, flashColor[0], flashColor[1], flashColor[2]);
-              
-              let beatMarkerInfo = is16BeatPadOn16Beat ? " [16-BEAT PAD DARK FLASH]" : "";
-              LOG.debug("setupOneDeckLoopFlashing: Deck " + C.O + deckNum + C.RE + " pad " + C.O + padAddress + C.RE + " (row " + rowIndex + " col " + colIndex + " sizeIndex " + sizeIndex + " size " + loopSize + " " + (isReverse ? "REVERSE" : "FORWARD") + ") flashing (beat " + C.O + LaunchpadProMK3.decks[deckNum].loopBeatCounter + C.RE + " % " + C.O + beatAmount + C.RE + " = 0)" + beatMarkerInfo, C.G);
-            } else {
-              // Restore original color if this beat doesn't trigger a flash
-              if (LaunchpadProMK3.decks[deckNum].loopOriginalColors[padAddress]) {
-                let originalColor = LaunchpadProMK3.decks[deckNum].loopOriginalColors[padAddress];
-                LaunchpadProMK3.sendRGB(padAddress, originalColor[0], originalColor[1], originalColor[2]);
-              }
-            }
+            }, false);
+            LOG.debug("loop: started timer (" + beatInterval + "ms) for deck " + deckNum + " (stopped at beat " + LaunchpadProMK3.decks[deckNum].loopBeatCounter + ")", C.G);
           }
         }
       }
     );
     
+    // trigger initial sync/timer setup based on current state
+    const isPlaying = engine.getValue(channel, "play");
+    const trackLoaded = engine.getValue(channel, "track_loaded");
+    if (trackLoaded === 1 && isPlaying !== 1) {
+      // trigger the play connection manually to start timer
+      LaunchpadProMK3.decks[deckNum].loopPlayConnection.trigger();
+    }
+    
     LOG.debug("setupOneDeckLoopFlashing(" + C.O + deckNum + C.G + "): set up beat flashing for loop pads", C.G);
   } else {
-    LOG.debug("setupOneDeckLoopFlashing: Connection already exists for deck " + deckNum, C.Y);
+    LOG.debug("setupOneDeckLoopFlashing: connection already exists for deck " + deckNum, C.Y);
   }
 };
 
@@ -7024,14 +7178,128 @@ LaunchpadProMK3.setupOneDeckLoopFlashing = function (deckNum) {
  * @returns {void}
  */
 LaunchpadProMK3.cleanupOneDeckLoopFlashing = function (deckNum) {
-  if (LaunchpadProMK3.decks[deckNum] && LaunchpadProMK3.decks[deckNum].loopBeatConnection) {
-    LaunchpadProMK3.decks[deckNum].loopBeatConnection.disconnect();
-    LaunchpadProMK3.decks[deckNum].loopBeatConnection = null;
+  if (LaunchpadProMK3.decks[deckNum]) {
+    // clean up beat_active connection
+    if (LaunchpadProMK3.decks[deckNum].loopBeatConnection) {
+      LaunchpadProMK3.decks[deckNum].loopBeatConnection.disconnect();
+      LaunchpadProMK3.decks[deckNum].loopBeatConnection = null;
+    }
+    // clean up play state connection
+    if (LaunchpadProMK3.decks[deckNum].loopPlayConnection) {
+      LaunchpadProMK3.decks[deckNum].loopPlayConnection.disconnect();
+      LaunchpadProMK3.decks[deckNum].loopPlayConnection = null;
+    }
+    // stop timer if running
+    if (LaunchpadProMK3.decks[deckNum].loopTimer) {
+      engine.stopTimer(LaunchpadProMK3.decks[deckNum].loopTimer);
+      LaunchpadProMK3.decks[deckNum].loopTimer = null;
+    }
     LaunchpadProMK3.decks[deckNum].loopBeatCounter = 0;
     LaunchpadProMK3.decks[deckNum].loopOriginalColors = {};
     LOG.debug("cleanupOneDeckLoopFlashing(" + C.O + deckNum + C.G + "): cleaned up loop beat connection for deck " + C.O + deckNum, C.G);
   }
 };
+
+/**
+ * helper function to perform loop pages (4/5) pad flashing logic
+ * MARK: performLoopPagesFlashing()
+ * @param {number} deckNum - deck number (1-4)
+ * @returns {void}
+ */
+LaunchpadProMK3.performLoopPagesFlashing = function(deckNum) {
+  // only flash on pages 4 (forward loops) or 5 (reverse loops)
+  if (LaunchpadProMK3.currentPage !== 4 && LaunchpadProMK3.currentPage !== 5) { return; }
+  
+  // target loop lengths to flash: 4, 8, and 16 beats
+  const targetLoopSizes = ["4", "8", "16"];
+  const loopJumpSizes = LaunchpadProMK3.loopJumpSizes || [];
+  
+  // get this deck's slice boundaries
+  const deckSliceStart = LaunchpadProMK3.decks[deckNum].deckMainSliceStartIndex;
+  if (typeof deckSliceStart !== 'number') return;
+  
+  // process the 16 pads in this deck's slice
+  for (let padIndexWithinSlice = 0; padIndexWithinSlice < 16; padIndexWithinSlice++) {
+    const globalPadIndex = deckSliceStart + padIndexWithinSlice;
+    const padAddress = LaunchpadProMK3.mainpadAddresses[globalPadIndex];
+    const rowWithinSlice = Math.floor(padIndexWithinSlice / 8);   // 0-1 (top/bottom half)
+    const colWithinSlice = padIndexWithinSlice % 8;               // 0-7 (left to right)
+    
+    // determine if this is reverse or forward based on current page and row
+    let isReverse;
+    if (LaunchpadProMK3.currentPage === 5) {
+      // page 5: reverse loops
+      isReverse = true;
+    } else if (LaunchpadProMK3.currentPage === 4) {
+      // page 4: forward loops  
+      isReverse = false;
+    } else {
+      continue; // shouldn't happen
+    }
+    
+    // map to size index using the same logic as handleLoopControl for non-oneDeck pages
+    const sizes = loopJumpSizes;
+    let sizeIndex;
+    
+    if (rowWithinSlice === 0) {
+      // top half: columns 0..7 map to indices 0..7 (large to small)
+      sizeIndex = colWithinSlice;
+    } else {
+      // bottom half: columns 0..7 map to indices 8..15 (large to small, flipped)
+      sizeIndex = 8 + (7 - colWithinSlice);
+    }
+    
+    if (sizeIndex >= sizes.length) continue;
+    const loopSize = sizes[sizeIndex];
+    
+    // only flash target loop sizes (4, 8, 16 beats) and avoid duplicate positions
+    if (!targetLoopSizes.includes(loopSize)) continue;
+    
+    // skip duplicate "4" at index 8 - only use the one at index 7
+    if (loopSize === "4" && sizeIndex === 8) continue;
+    
+    const beatAmount = parseInt(loopSize);
+    if (isNaN(beatAmount)) continue;
+    
+    // always recalculate color for current page (pages 4/5 have different palettes)
+    const deckObj = LaunchpadProMK3.decks[deckNum];
+    const deckColour = deckObj && deckObj.deckColour ? deckObj.deckColour : 0xFFFFFF;
+    const deckRgb = LaunchpadProMK3.hexToRGB(deckColour);
+    
+    // use the appropriate gradient palette for this page
+    const paletteType = (LaunchpadProMK3.currentPage === 4) ? 4 : 5; // forward or reverse
+    const pal = LaunchpadProMK3.getLoopGradientPalette(deckRgb, paletteType);
+    
+    // calculate gradient colors for this pad position
+    const gradA = LaunchpadProMK3.gradientCalculate(pal.gradStartA, pal.gradEndA, 8);
+    const gradB = LaunchpadProMK3.gradientCalculate(pal.gradStartB, pal.gradEndB, 8);
+    const gradBoth = gradA.concat(gradB);
+    const originalColor = gradBoth[padIndexWithinSlice] || deckRgb;
+    
+    // check if current beat is a multiple of this pad's beat amount
+    if (LaunchpadProMK3.decks[deckNum].loopPagesBeatCounter % beatAmount === 0) {
+      // flash the pad (briefly darken it)
+      // special handling for 16-beat pads on 16-beat boundaries (darker flash)
+      let is16BeatPadOn16Beat = (beatAmount === 16) && (LaunchpadProMK3.decks[deckNum].loopPagesBeatCounter % 16 === 0);
+      let flashRatio = is16BeatPadOn16Beat ? 0.30 : 0.60; // much darker only for 16-beat pad on 16-beat markers
+      let flashColor = LaunchpadProMK3.darkenRGBColour(originalColor, flashRatio);
+      LaunchpadProMK3.sendRGB(padAddress, flashColor[0], flashColor[1], flashColor[2]);
+      
+      // schedule restore to bright after brief flash
+      engine.beginTimer(50, function() {
+        LaunchpadProMK3.sendRGB(padAddress, originalColor[0], originalColor[1], originalColor[2]);
+      }, true);
+      
+      let beatMarkerInfo = is16BeatPadOn16Beat ? " [16-BEAT PAD DARK FLASH]" : "";
+      let pageInfo = LaunchpadProMK3.currentPage === 4 ? "FORWARD" : "REVERSE";
+      LOG.debug("performLoopPagesFlashing: deck " + C.O + deckNum + C.RE + " pad " + C.O + padAddress + C.RE + " (slice " + rowWithinSlice + " col " + colWithinSlice + " sizeIndex " + sizeIndex + " size " + loopSize + " " + pageInfo + ") flashing (beat " + C.O + LaunchpadProMK3.decks[deckNum].loopPagesBeatCounter + C.RE + " % " + C.O + beatAmount + C.RE + " = 0)" + beatMarkerInfo, C.G);
+    } else {
+      // ensure pad stays at full brightness
+      LaunchpadProMK3.sendRGB(padAddress, originalColor[0], originalColor[1], originalColor[2]);
+    }
+  }
+};
+
 
 /**
  * setup beat-synchronized flashing for loop pages (4/5)
@@ -7042,28 +7310,26 @@ LaunchpadProMK3.cleanupOneDeckLoopFlashing = function (deckNum) {
 LaunchpadProMK3.setupLoopPagesFlashing = function (deckNum) {
   LOG.debug("setupLoopPagesFlashing(" + C.O + deckNum + C.G + ")", 1, 0, null, C.G);
   
-  // Only set up if not already connected
+  // only set up if not already connected
   if (!LaunchpadProMK3.decks[deckNum].loopPagesBeatConnection) {
     let channel = "[Channel" + deckNum + "]";
     
-    // Initialize beat counter for this deck (separate from other counters)
+    // initialize beat counter for this deck (separate from other counters)
     if (!LaunchpadProMK3.decks[deckNum].loopPagesBeatCounter) {
       LaunchpadProMK3.decks[deckNum].loopPagesBeatCounter = 0;
     }
     
-    // Store original colors for each pad to restore after flashing
+    // store original colors for each pad to restore after flashing
     if (!LaunchpadProMK3.decks[deckNum].loopPagesOriginalColors) {
       LaunchpadProMK3.decks[deckNum].loopPagesOriginalColors = {};
     }
     
+    // connection for when track is playing - uses beat_active for precision
     LaunchpadProMK3.decks[deckNum].loopPagesBeatConnection = engine.makeConnection(
       channel,
       "beat_active",
       function (value, group, control) {
-        // Only flash on pages 4 (forward loops) or 5 (reverse loops)
-        if (LaunchpadProMK3.currentPage !== 4 && LaunchpadProMK3.currentPage !== 5) { return; }
-        
-        // Check if track is loaded and playing
+        // check if track is loaded and playing
         const trackLoaded = engine.getValue(group, "track_loaded");
         const isPlaying = engine.getValue(group, "play");
         
@@ -7071,112 +7337,75 @@ LaunchpadProMK3.setupLoopPagesFlashing = function (deckNum) {
           return;
         }
         
-        // Increment beat counter on each beat
+        // increment beat counter on each beat
         if (value === 1) {
           LaunchpadProMK3.decks[deckNum].loopPagesBeatCounter++;
+          LaunchpadProMK3.performLoopPagesFlashing(deckNum);
+        }
+      }
+    );
+    
+    // connection for play state changes - to sync beat counter and manage timer
+    LaunchpadProMK3.decks[deckNum].loopPagesPlayConnection = engine.makeConnection(
+      channel,
+      "play",
+      function(value, group, control) {
+        const trackLoaded = engine.getValue(group, "track_loaded");
+        if (trackLoaded !== 1) return;
+        
+        if (value === 1) {
+          // playback started - sync beat counter to current position
+          const playPosition = engine.getValue(group, "playposition");
+          const trackSamples = engine.getValue(group, "track_samples");
+          const sampleRate = engine.getValue(group, "track_samplerate");
+          const bpm = engine.getValue(group, "bpm");
           
-          // Target loop lengths to flash: 4, 8, and 16 beats
-          const targetLoopSizes = ["4", "8", "16"];
-          const loopJumpSizes = LaunchpadProMK3.loopJumpSizes || [];
+          if (trackSamples > 0 && sampleRate > 0 && bpm > 0) {
+            const currentSample = playPosition * trackSamples;
+            const currentSeconds = currentSample / sampleRate;
+            const beatsPerSecond = bpm / 60;
+            const currentBeat = Math.floor(currentSeconds * beatsPerSecond);
+            LaunchpadProMK3.decks[deckNum].loopPagesBeatCounter = currentBeat;
+            LOG.debug("loop pages play started: synced beat counter to " + C.O + currentBeat + C.RE + " for deck " + deckNum, C.G);
+          }
           
-          // Get this deck's slice boundaries
-          const deckSliceStart = LaunchpadProMK3.decks[deckNum].deckMainSliceStartIndex;
-          if (typeof deckSliceStart !== 'number') return;
-          
-          // Process the 16 pads in this deck's slice
-          for (let padIndexWithinSlice = 0; padIndexWithinSlice < 16; padIndexWithinSlice++) {
-            const globalPadIndex = deckSliceStart + padIndexWithinSlice;
-            const padAddress = LaunchpadProMK3.mainpadAddresses[globalPadIndex];
-            const rowWithinSlice = Math.floor(padIndexWithinSlice / 8);   // 0-1 (top/bottom half)
-            const colWithinSlice = padIndexWithinSlice % 8;               // 0-7 (left to right)
-            
-            // Determine if this is reverse or forward based on current page and row
-            let isReverse;
-            if (LaunchpadProMK3.currentPage === 5) {
-              // Page 5: reverse loops
-              isReverse = true;
-            } else if (LaunchpadProMK3.currentPage === 4) {
-              // Page 4: forward loops  
-              isReverse = false;
-            } else {
-              continue; // shouldn't happen
-            }
-            
-            // Map to size index using the same logic as handleLoopControl for non-oneDeck pages
-            // Top half of slice = reverse (prefix 'r'), bottom half = forward
-            // Columns map left→right to largest→smallest within the middle 8-size window
-            const sizes = loopJumpSizes;
-            let sizeIndex;
-            
-            if (rowWithinSlice === 0) {
-              // Top half: columns 0..7 map to indices 0..7 (large to small)
-              sizeIndex = colWithinSlice;
-            } else {
-              // Bottom half: columns 0..7 map to indices 8..15 (large to small, flipped)
-              sizeIndex = 8 + (7 - colWithinSlice);
-            }
-            
-            if (sizeIndex >= sizes.length) continue;
-            const loopSize = sizes[sizeIndex];
-            
-            // Only flash target loop sizes (4, 8, 16 beats) and avoid duplicate positions
-            if (!targetLoopSizes.includes(loopSize)) continue;
-            
-            // Skip duplicate "4" at index 8 - only use the one at index 7
-            if (loopSize === "4" && sizeIndex === 8) continue;
-            
-            const beatAmount = parseInt(loopSize);
-            if (isNaN(beatAmount)) continue;
-            
-            // Check if current beat is a multiple of this pad's beat amount
-            if (LaunchpadProMK3.decks[deckNum].loopPagesBeatCounter % beatAmount === 0) {
-              // Store original color if not already stored
-              if (!LaunchpadProMK3.decks[deckNum].loopPagesOriginalColors[padAddress]) {
-                // Get current pad color from the gradient
-                const deckObj = LaunchpadProMK3.decks[deckNum];
-                const deckColour = deckObj && deckObj.deckColour ? deckObj.deckColour : 0xFFFFFF;
-                const deckRgb = LaunchpadProMK3.hexToRGB(deckColour);
-                
-                // Use the appropriate gradient palette for this page
-                const paletteType = (LaunchpadProMK3.currentPage === 4) ? 4 : 5; // forward or reverse
-                const pal = LaunchpadProMK3.getLoopGradientPalette(deckRgb, paletteType);
-                
-                // Calculate gradient colors for this pad position
-                const gradA = LaunchpadProMK3.gradientCalculate(pal.gradStartA, pal.gradEndA, 8);
-                const gradB = LaunchpadProMK3.gradientCalculate(pal.gradStartB, pal.gradEndB, 8);
-                const gradBoth = gradA.concat(gradB);
-                const originalColor = gradBoth[padIndexWithinSlice] || deckRgb;
-                
-                LaunchpadProMK3.decks[deckNum].loopPagesOriginalColors[padAddress] = originalColor;
+          // stop timer when playing
+          if (LaunchpadProMK3.decks[deckNum].loopPagesTimer) {
+            engine.stopTimer(LaunchpadProMK3.decks[deckNum].loopPagesTimer);
+            LaunchpadProMK3.decks[deckNum].loopPagesTimer = null;
+            LOG.debug("loop pages: stopped timer for deck " + deckNum + " (now playing)", C.Y);
+          }
+        } else {
+          // playback stopped - start timer for visual feedback
+          const bpm = engine.getValue(group, "bpm");
+          if (bpm > 0 && !LaunchpadProMK3.decks[deckNum].loopPagesTimer) {
+            const beatInterval = Math.round(60000 / bpm); // ms per beat
+            LaunchpadProMK3.decks[deckNum].loopPagesTimer = engine.beginTimer(beatInterval, function() {
+              // only continue if still stopped and track loaded
+              const stillStopped = engine.getValue(group, "play") !== 1;
+              const stillLoaded = engine.getValue(group, "track_loaded") === 1;
+              if (stillStopped && stillLoaded) {
+                LaunchpadProMK3.decks[deckNum].loopPagesBeatCounter++;
+                LaunchpadProMK3.performLoopPagesFlashing(deckNum);
               }
-              
-              // Flash the pad (darken it)
-              let originalColor = LaunchpadProMK3.decks[deckNum].loopPagesOriginalColors[padAddress];
-              
-              // Special handling for 16-beat pads on 16-beat boundaries (darker flash)
-              let is16BeatPadOn16Beat = (beatAmount === 16) && (LaunchpadProMK3.decks[deckNum].loopPagesBeatCounter % 16 === 0);
-              let flashRatio = is16BeatPadOn16Beat ? 0.30 : 0.60; // Much darker only for 16-beat pad on 16-beat markers
-              let flashColor = LaunchpadProMK3.darkenRGBColour(originalColor, flashRatio);
-              LaunchpadProMK3.sendRGB(padAddress, flashColor[0], flashColor[1], flashColor[2]);
-              
-              let beatMarkerInfo = is16BeatPadOn16Beat ? " [16-BEAT PAD DARK FLASH]" : "";
-              let pageInfo = LaunchpadProMK3.currentPage === 4 ? "FORWARD" : "REVERSE";
-              LOG.debug("setupLoopPagesFlashing: Deck " + C.O + deckNum + C.RE + " pad " + C.O + padAddress + C.RE + " (slice " + rowWithinSlice + " col " + colWithinSlice + " sizeIndex " + sizeIndex + " size " + loopSize + " " + pageInfo + ") flashing (beat " + C.O + LaunchpadProMK3.decks[deckNum].loopPagesBeatCounter + C.RE + " % " + C.O + beatAmount + C.RE + " = 0)" + beatMarkerInfo, C.G);
-            } else {
-              // Restore original color if this beat doesn't trigger a flash
-              if (LaunchpadProMK3.decks[deckNum].loopPagesOriginalColors[padAddress]) {
-                let originalColor = LaunchpadProMK3.decks[deckNum].loopPagesOriginalColors[padAddress];
-                LaunchpadProMK3.sendRGB(padAddress, originalColor[0], originalColor[1], originalColor[2]);
-              }
-            }
+            }, false);
+            LOG.debug("loop pages: started timer (" + beatInterval + "ms) for deck " + deckNum + " (stopped at beat " + LaunchpadProMK3.decks[deckNum].loopPagesBeatCounter + ")", C.G);
           }
         }
       }
     );
     
+    // trigger initial sync/timer setup based on current state
+    const isPlaying = engine.getValue(channel, "play");
+    const trackLoaded = engine.getValue(channel, "track_loaded");
+    if (trackLoaded === 1 && isPlaying !== 1) {
+      // trigger the play connection manually to start timer
+      LaunchpadProMK3.decks[deckNum].loopPagesPlayConnection.trigger();
+    }
+    
     LOG.debug("setupLoopPagesFlashing(" + C.O + deckNum + C.G + "): set up beat flashing for loop pages", C.G);
   } else {
-    LOG.debug("setupLoopPagesFlashing: Connection already exists for deck " + deckNum, C.Y);
+    LOG.debug("setupLoopPagesFlashing: connection already exists for deck " + deckNum, C.Y);
   }
 };
 
@@ -7187,9 +7416,22 @@ LaunchpadProMK3.setupLoopPagesFlashing = function (deckNum) {
  * @returns {void}
  */
 LaunchpadProMK3.cleanupLoopPagesFlashing = function (deckNum) {
-  if (LaunchpadProMK3.decks[deckNum] && LaunchpadProMK3.decks[deckNum].loopPagesBeatConnection) {
-    LaunchpadProMK3.decks[deckNum].loopPagesBeatConnection.disconnect();
-    LaunchpadProMK3.decks[deckNum].loopPagesBeatConnection = null;
+  if (LaunchpadProMK3.decks[deckNum]) {
+    // clean up beat_active connection
+    if (LaunchpadProMK3.decks[deckNum].loopPagesBeatConnection) {
+      LaunchpadProMK3.decks[deckNum].loopPagesBeatConnection.disconnect();
+      LaunchpadProMK3.decks[deckNum].loopPagesBeatConnection = null;
+    }
+    // clean up play state connection
+    if (LaunchpadProMK3.decks[deckNum].loopPagesPlayConnection) {
+      LaunchpadProMK3.decks[deckNum].loopPagesPlayConnection.disconnect();
+      LaunchpadProMK3.decks[deckNum].loopPagesPlayConnection = null;
+    }
+    // stop timer if running
+    if (LaunchpadProMK3.decks[deckNum].loopPagesTimer) {
+      engine.stopTimer(LaunchpadProMK3.decks[deckNum].loopPagesTimer);
+      LaunchpadProMK3.decks[deckNum].loopPagesTimer = null;
+    }
     LaunchpadProMK3.decks[deckNum].loopPagesBeatCounter = 0;
     LaunchpadProMK3.decks[deckNum].loopPagesOriginalColors = {};
     LOG.debug("cleanupLoopPagesFlashing(" + C.O + deckNum + C.G + "): cleaned up loop pages beat connection for deck " + C.O + deckNum, C.G);
