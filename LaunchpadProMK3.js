@@ -2540,7 +2540,7 @@ LaunchpadProMK3.Deck = function (deckNum) {
         // hotcues, intro/outro, multihotcue creation, deck select
         if (LaunchpadProMK3.currentPage === 0) {
           // is shift pressed?
-          if (LaunchpadProMK3.shiftHeld === 0) {
+          if (!LaunchpadProMK3.shiftHeld) {
             // if shift not pressed: Hotcue Activation
             LOG.debug("Deck(" + C.O + deckNum + C.RE + ") (input): no shift..  value " + C.O + value);
             // is this a note down or note up event?
@@ -2623,7 +2623,7 @@ LaunchpadProMK3.Deck = function (deckNum) {
               if (deckBank === 3 && hotcueIndex >= 4) {
                 return;
               }
-              if (LaunchpadProMK3.shiftHeld === 0) {
+              if (!LaunchpadProMK3.shiftHeld) {
                 // press: activate; release: deactivate unless keepPlaying
                 if (value !== 0) {
                   if (LaunchpadProMK3.keepPlayingMode && engine.getValue(selectedChannel, "play") !== 1) {
@@ -2893,7 +2893,7 @@ LaunchpadProMK3.Deck = function (deckNum) {
         if (LaunchpadProMK3.currentPage === 0) {
           if (value !== 0) {
             channel = "[Channel" + deckNum + "]";
-            if (LaunchpadProMK3.shiftHeld === 0) {
+            if (!LaunchpadProMK3.shiftHeld) {
               LOG.debug("Deck(" + C.O + deckNum + C.G + ") (input): side press: deck " + C.O + deckNum + C.RE + "   channel " + C.O + channel + C.RE + "   padAddress " + C.O + padAddress + C.RE + "/" + C.O + "0x" + padAddress.toString(16).padStart(2, "0").toUpperCase() + C.RE + "   sidepadControlName: " + C.O + sidepadControlName + C.G + "activate", C.G, 1);
               
               // Check if keep playing mode is active

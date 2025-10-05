@@ -1,0 +1,116 @@
+┌─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                                                          PAGE 0: HOTCUES                                                          │
+│                                                                                                                               │
+│  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐                           │
+│  │ BRIGHT- │ │ BRIGHT+ │ │HOTCUE   │ │HOTCUE   │ │LOOP     │ │LOOP     │ │         │ │EFFECTS  │                           │
+│  │ NESS -  │ │ NESS +  │ │COLOR -  │ │COLOR +  │ │EXIT OFF │ │ROLL/SET │ │         │ │CLEARALL │                           │
+│  │(SHIFT=  │ │(SHIFT=  │ │         │ │         │ │         │ │         │ │         │ │         │                           │
+│  │CYCLE    │ │CYCLE    │ │         │ │         │ │         │ │         │ │         │ │         │                           │
+│  │ALL      │ │ALL      │ │         │ │         │ │         │ │         │ │         │ │         │                           │
+│  │BANKS)   │ │BANKS)   │ │         │ │         │ │         │ │         │ │         │ │         │                           │
+│  └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘                           │
+│                                                                                                                               │
+│  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐                           │
+│  │ DECK 1  │ │ DECK 2  │ │ DECK 3  │ │ DECK 4  │ │         │ │ REDO    │ │   ALT   │ │ SPLIT   │                           │
+│  │SELECT   │ │SELECT   │ │SELECT   │ │Select   │ │         │ │HOTCUE   │ │MODIFIER │ │CUE TOG  │                           │
+│  │(SHIFT=  │ │(SHIFT=  │ │(SHIFT=  │ │(SHIFT=  │ │         │ │         │ │         │ │         │                           │
+│  │MULTI    │ │MULTI    │ │MULTI    │ │MULTI    │ │         │ │         │ │         │ │         │                           │
+│  │HOTCUE   │ │HOTCUE   │ │HOTCUE   │ │HOTCUE   │ │         │ │         │ │         │ │         │                           │
+│  │CREATE)  │ │CREATE)  │ │CREATE)  │ │CREATE)  │ │         │ │         │ │         │ │         │                           │
+│  └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘                           │
+│                                                                                                                               │
+│  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐                           │
+│  │ PAGE 0  │ │ PAGE 1  │ │ PAGE 2  │ │ PAGE 3  │ │ SLIP    │ │ UNDO    │ │ KEEP    │ │ SPLIT   │                           │
+│  │HOTCUE   │ │ONE DECK │ │BEATJUMP │ │BPM SCALE│ │TOGGLE   │ │HOTCUE   │ │PLAYING  │ │CUE VOL  │                           │
+│  │         │ │         │ │         │ │         │ │         │ │         │ │MODE     │ │SWITCH   │                           │
+│  │         │ │         │ │         │ │         │ │         │ │         │ │         │ │         │                           │
+│  │         │ │         │ │         │ │         │ │         │ │         │ │         │ │         │                           │
+│  │         │ │         │ │         │ │         │ │         │ │         │ │         │ │         │                           │
+│  └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘                           │
+│                                                                                                                               │
+│ ┌─────────┐                                                                                                         ┌─────────┐ │
+│ │ INTRO   │ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ │ INTRO   │ │
+│ │ START   │ │ 1-1     │ │ 1-2     │ │ 1-3     │ │ 1-4     │ │ 1-5     │ │ 1-6     │ │ 1-7     │ │ 1-8     │ │ START   │ │
+│ │DECK 1   │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ DECK 2   │ │
+│ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ │
+│ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ │ INTRO   │ │
+│ │ INTRO   │ │ 2-1     │ │ 2-2     │ │ 2-3     │ │ 2-4     │ │ 2-5     │ │ 2-6     │ │ 2-7     │ │ 2-8     │ │ END     │ │
+│ │ END     │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ DECK 1   │ │
+│ │DECK 1   │ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ │
+│ └─────────┘ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ │ INTRO   │ │
+│ ┌─────────┐ │ 3-1     │ │ 3-2     │ │ 3-3     │ │ 3-4     │ │ 3-5     │ │ 3-6     │ │ 3-7     │ │ 3-8     │ │ END     │ │
+│ │ OUTRO   │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ DECK 2   │ │
+│ │ START   │ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ │
+│ │DECK 1   │ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ │ OUTRO   │ │
+│ └─────────┘ │ 4-1     │ │ 4-2     │ │ 4-3     │ │ 4-4     │ │ 4-5     │ │ 4-6     │ │ 4-7     │ │ 4-8     │ │ START   │ │
+│ ┌─────────┐ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ DECK 1   │ │
+│ │ OUTRO   │ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ │
+│ │ END     │ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ │ OUTRO   │ │
+│ │DECK 1   │ │ 5-1     │ │ 5-2     │ │ 5-3     │ │ 5-4     │ │ 5-5     │ │ 5-6     │ │ 5-7     │ │ 5-8     │ │ END     │ │
+│ └─────────┘ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ DECK 2   │ │
+│ ┌─────────┐ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ │
+│ │ INTRO   │ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ │ INTRO   │ │
+│ │ START   │ │ 6-1     │ │ 6-2     │ │ 6-3     │ │ 6-4     │ │ 6-5     │ │ 6-6     │ │ 6-7     │ │ 6-8     │ │ START   │ │
+│ │DECK 2   │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ DECK 3   │ │
+│ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ │
+│ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ │ INTRO   │ │
+│ │ INTRO   │ │ 7-1     │ │ 7-2     │ │ 7-3     │ │ 7-4     │ │ 7-5     │ │ 7-6     │ │ 7-7     │ │ 7-8     │ │ END     │ │
+│ │ END     │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ DECK 3   │ │
+│ │DECK 2   │ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ │
+│ └─────────┘ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ │ OUTRO   │ │
+│ ┌─────────┐ │ 8-1     │ │ 8-2     │ │ 8-3     │ │ 8-4     │ │ 8-5     │ │ 8-6     │ │ 8-7     │ │ 8-8     │ │ START   │ │
+│ │ OUTRO   │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ DECK 3   │ │
+│ │ START   │ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ │
+│ │DECK 2   │ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ │ OUTRO   │ │
+│ └─────────┘ │ 9-1     │ │ 9-2     │ │ 9-3     │ │ 9-4     │ │ 9-5     │ │ 9-6     │ │ 9-7     │ │ 9-8     │ │ END     │ │
+│ ┌─────────┐ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ HOTCUE  │ │ DECK 3   │ │
+│ │ OUTRO   │ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ │
+│ │ END     │                                                                                                         │ INTRO   │ │
+│ │DECK 2   │                                                                                                         │ START   │ │
+│ └─────────┘                                                                                                         │ DECK 4   │ │
+│                                                                                                                     └─────────┘ │
+│                                                                                                                     │ INTRO   │ │
+│                                                                                                                     │ END     │ │
+│                                                                                                                     │ DECK 4   │ │
+│                                                                                                                     └─────────┘ │
+│                                                                                                                     │ OUTRO   │ │
+│                                                                                                                     │ START   │ │
+│                                                                                                                     │ DECK 4   │ │
+│                                                                                                                     └─────────┘ │
+│                                                                                                                     │ OUTRO   │ │
+│                                                                                                                     │ END     │ │
+│                                                                                                                     │ DECK 4   │ │
+│                                                                                                                     └─────────┘ │
+└─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+LEGEND:
+═══════
+
+MAIN GRID (8x8): 64 hotcue pads arranged in 8 rows of 8 columns
+• Rows 1-4: Hotcues 1-32 (Banks 1-2: 1-32)  
+• Rows 5-8: Hotcues 33-64 (Bank 3: 33-36, then additional hotcues)
+
+SIDE PADS (16 total): 8 left + 8 right
+• Left Column: Intro/outro markers for Deck 1 & 2
+• Right Column: Intro/outro markers for Deck 3 & 4
+• Each deck gets 4 markers: intro_start, intro_end, outro_start, outro_end
+
+CONTROL ROWS:
+• Row0 (top): Brightness, hotcue colors, loop modes, effects
+• Row1 (middle): Deck selection, redo, alt modifier, split cue toggle  
+• Row2 (bottom): Page selection, slip toggle, undo, keep playing mode, split cue volume
+
+COLOR CODING:
+• Deck 1: Blue (0x378df7)
+• Deck 2: Yellow (0xfeb108)  
+• Deck 3: Magenta (0xd700d7)
+• Deck 4: Green (0x88b31a)
+
+FEATURES:
+• 36 hotcues per deck across 3 banks (banks 1-2: 1-32, bank 3: 33-36)
+• Beat-synchronized flashing for active hotcues
+• Multi-hotcue creation with shift + deck select
+• Individual hotcue deletion with shift + pad
+• Mass hotcue deletion per deck with shift + creation buttons
+• Full undo/redo system for all hotcue operations
+• Keep Playing Mode (hotcues don't stop playback on release)
