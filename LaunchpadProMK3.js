@@ -3975,7 +3975,10 @@ LaunchpadProMK3.cancelHotcueSequenceTimer = function (deck) {
 
 
 
-//// Single pad light functions
+// ============================================================================
+// MARK: UTILITY FUNCTIONS
+// ============================================================================
+// Core utility functions for RGB/LED control, color conversion, and helpers
 
 /**
  * send RGB color to a single pad via SysEx
@@ -4064,6 +4067,8 @@ LaunchpadProMK3.sendHEX = function (pad, hex) {
 
 
 
+
+// -- Color conversion utilities --
 /**
  * convert RGB hex value to individual R, G, B values
  * MARK: hexToRGB()
@@ -4083,6 +4088,8 @@ LaunchpadProMK3.hexToRGB = function (hex) {
 
 
 
+
+// -- Hotcue mapping helpers --
 /**
  * get the current hotcue bank for a deck (1-3)
  * MARK: getDeckBank(), hotcueNumForGridIndex(), hotcueNumForHotcueIndex()
@@ -4153,6 +4160,8 @@ LaunchpadProMK3.hsvToRgb = function(h, s, v, scale = 127) {
 };
 
 
+
+// -- Color manipulation utilities --
 /**
  * darken an RGB color by a given ratio
  * MARK: darkenRGBColour()
@@ -4200,6 +4209,10 @@ LaunchpadProMK3.dimForState = function(rgb, state) {
   return this.darkenRGBColour(rgb, scale);
 };
 
+
+// ============================================================================
+// MARK: PAGE 0 FUNCTIONS (HOTCUES)
+// ============================================================================
 
 // MARK: P0 TRACKWITHINTROOUTRO()
 // toggle sidepad colour to blue or off based on intro/outro marker status
@@ -4365,6 +4378,11 @@ LaunchpadProMK3.sidepadDeckColour = function (d) {
     LaunchpadProMK3.refreshSlipLed();
   };
 
+
+// ============================================================================
+// MARK: COLOR AND GRADIENT FUNCTIONS
+// ============================================================================
+// Complex gradient generation, HSL conversion, and visual effects
 
 // MARK: GRADIENTSETUP()
 // apply split gradients to deck pads for visual organization
@@ -4741,6 +4759,10 @@ LaunchpadProMK3.applySplitGradientToSpecificPads = function (deck, pads, gradSta
 };
 
 
+
+// ============================================================================
+// MARK: LED CLEARING AND RESET FUNCTIONS
+// ============================================================================
 //// clearing and resetting main hotcues
 // MARK: CLEARMAIN()
 // turn off all main grid and sidepad LEDs for page changes
@@ -5468,6 +5490,10 @@ LaunchpadProMK3.create4LeadupDropHotcues = function (deck, value) {
 };
 
 
+// ============================================================================
+// MARK: PAGE 1 FUNCTIONS (ONE-DECK MODE)
+// ============================================================================
+
 /**
  * update page 1: one-deck mode
  * MARK: p1 updateOneDeckPage()
@@ -6024,6 +6050,10 @@ LaunchpadProMK3.beatjumpControls = [
   "beatjump_4_forward",
   "beatjump_2_forward",
   "beatjump_1_forward",
+
+// ============================================================================
+// MARK: PAGE 2-3 FUNCTIONS (BEATJUMP & BPM SCALE)
+// ============================================================================
 ];
 
 
@@ -6430,6 +6460,10 @@ LaunchpadProMK3.loopControls = [
 ];
 
 
+
+// ============================================================================
+// MARK: PAGE 4-7 FUNCTIONS (LOOPS)
+// ============================================================================
 
 
 /**
