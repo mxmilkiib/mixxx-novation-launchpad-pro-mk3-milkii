@@ -1,4 +1,4 @@
-//// Launchpad Pro MK3 MIDI mapping for Mixxx
+/// Launchpad Pro MK3 MIDI mapping for Mixxx
 //// created by Milkii B, hi Mum!
 
 /// Features Available:
@@ -27,21 +27,27 @@
 // • Page 11: Reserved for future use (alt + button 3)
 //
 // CONTROL BUTTONS:
-// • Top left pad: Reverse roll toggle
-// • Row0
+// • Top left pad: row0 bank toggle (Bank A ↔ Bank B)
+// • Row0 - Bank A (default):
 //   - Pads 1–2: Brightness control (shift = cycle all hotcue banks)
 //   - Pads 3–4: Hotcue color switching
 //   - Pads 5–6: Loop mode switches (exit-on-release toggle; roll vs set)
 //   - Pad 8: Effects toggle / clear-all modifier
+// • Row0 - Bank B (deck controls for selected deck):
+//   - Pad 0: Play/pause
+//   - Pad 1: Cue
+//   - Pads 2–3: Library selection down/up
+//   - Pad 4: Load selected track
+//   - Pad 5: Eject
 // • Row1
-//   - Pads 1–4: on page 0 deck select (no shift), shift = multi-hotcue create; on page 1 these select the deck being controlled
-//   - Pad 5: Alt modifier (clear all hotcues, access pages 8-11)
+//   - Pad 1: Alt modifier (with Shift + deck pad: clear all hotcues; also access pages 8-11)
+//   - Pads 2–5: on page 0 deck select (no shift), shift = multi-hotcue create; on page 1 these select the deck being controlled
 //   - Pad 6: Redo hotcue
 //   - Pad 7: Slip toggle (global)
 //   - Pad 8: Split cue toggle
 // • Row2
-//   - Pads 1–4: Page selection (toggle pages 0↔1, 2↔3, 4↔5, 6↔7; alt held = pages 8-11)
-//   - Pad 5: Shift modifier
+//   - Pad 1: Shift modifier
+//   - Pads 2–5: Page selection (toggle pages 0↔1, 2↔3, 4↔5, 6↔7; alt held = pages 8-11)
 //   - Pad 6: Undo hotcue
 //   - Pad 7: Keep playing mode
 //   - Pad 8: Split cue volume switch
@@ -490,7 +496,36 @@ const COLORS = {
     
     // one-deck mode colors
     ONE_DECK_TOGGLE: [0, 100, 80],
-    ONE_DECK_ROLL: [90, 0, 90]
+    ONE_DECK_ROLL: [90, 0, 90],
+    
+    // bank B row0 colors
+    BANK_B_PLAY: [0, 127, 0],
+    BANK_B_PLAY_DIM: [10, 30, 10],
+    BANK_B_CUE: [127, 127, 0],
+    BANK_B_LIBRARY: [20, 60, 127],
+    BANK_B_LOAD: [0, 127, 127],
+    BANK_B_EJECT: [127, 20, 0],
+    BANK_B_UNUSED: [6, 6, 6],
+    
+    // bank toggle indicator
+    BANK_TOGGLE_A: [40, 20, 60],
+    BANK_TOGGLE_B: [127, 60, 127],
+    
+    // animation page controls (non-shift)
+    ANIM_HUE_DEC: [80, 0, 80],
+    ANIM_HUE_INC: [120, 0, 120],
+    ANIM_SPEED_DEC: [45, 11, 11],
+    ANIM_SPEED_INC: [11, 23, 45],
+    ANIM_AUTO_HUE_ON: [0, 120, 0],
+    ANIM_AUTO_HUE_OFF: [0, 20, 0],
+    ANIM_NEXT_STYLE: [120, 80, 0],
+    
+    // animation page controls (shift)
+    ANIM_VARIANT_PREV: [80, 80, 0],
+    ANIM_VARIANT_NEXT: [120, 120, 0],
+    
+    // page button base color
+    PAGE_BUTTON_BASE: [127, 110, 127]
   },
   
   // HEX COLOR VALUES
@@ -545,7 +580,7 @@ const ADDRESSES = {
   ROW_2: [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08],  // rows below main pads (16 buttons total)
   
   // SPECIAL CONTROLS
-  REVERSE_ROLL_MOMENTARY: 0x5A,  // momentary reverse roll (unused spare control – top-left CC)
+  REVERSE_ROLL_MOMENTARY: 0x5A,  // row0 bank toggle (Bank A ↔ Bank B; top-left CC)
   
   // HELPER VALUES
   GRID_WIDTH: 8,
@@ -556,14 +591,14 @@ const ADDRESSES = {
 };
 
 const PAGE_CONFIG = {
-  // page selection button configuration for row2 (first 4 pads)
+  // page selection button configuration for row2 (pads 2-5)
   // each button toggles between two pages on normal press
   // alt held + press overrides to access pages 8-11
   // button 0: page 0 (hotcues) ↔ page 1 (one deck) | alt: page 8 (animation 1)
   // button 1: page 2 (beatjump) ↔ page 3 (bpm scale) | alt: page 9 (animation 2)
   // button 2: page 4 (forward loop) ↔ page 5 (reverse loop) | alt: page 10 (future)
   // button 3: page 6 (loop move) ↔ page 7 (loop resize) | alt: page 11 (future)
-  // note: row2 pad 5 (index 4) is now dedicated shift modifier (not a page button)
+  // note: row2 pad 1 (index 0) is now dedicated shift modifier (not a page button)
   // note: row2 pad 6 (index 5) is reserved for undo
   // note: row2 pad 7 (index 6) is reserved for keep playing mode
   BUTTON_MAP: [
@@ -636,11 +671,16 @@ const TIMING = {
   DEBUG_LINE_LIMIT: 250,
   DEBUG_MAX_TIME: 30000,  // 30 seconds
   LED_REFRESH_THROTTLE: 50,  // ms
+  LED_FLASH_RESTORE_DELAY: 50,  // ms - duration before restoring LED after beat flash
   LOOP_VERIFY_DELAY: 80,    // ms - delay before verifying loop state
   HOTCUE_UPDATE_DELAY: 50,  // ms - delay for hotcue page refresh
   HOTCUE_SEQUENCE_DELAY: 100,  // ms - delay between hotcue creations (mixxx control processing time)
   LED_PULSE_DURATION: 120,  // ms - duration of LED pulse animations
   ANIMATION_SPEED_HOLD_STEP: 180,  // ms - interval for held animation speed button
+  
+  // control system
+  TRIGGER_CONTROL_STANDARD: 50,  // ms - standard duration for script.triggerControl()
+  TRIGGER_CONTROL_HOTCUE_UNDO: 64,  // ms - duration for hotcue undo/redo operations
   
   // conversion factors
   MS_TO_SECONDS: 1000,
@@ -921,7 +961,7 @@ LaunchpadProMK3.cleanupConnectionsForAllDecks = function(cleanupFn) {
 
 
 /**
- * create deck button handler for row1 pads 1-4
+ * create deck button handler for row1 pads 2-5
  * DRY factory to eliminate duplicate deck button handlers
  * @param {number} buttonIndex - button index (1-4)
  * @param {number} orderIndex - physical order index (1-4)
@@ -932,13 +972,13 @@ LaunchpadProMK3.createDeckButtonHandler = function(buttonIndex, orderIndex, deck
   return (channel, control, value, status, _group) => {
     if (value === 0) return;
     
-    // page 0: hotcue operations (alt = clear all, shift = create multi, normal = select)
+    // page 0: hotcue operations (alt+shift = clear all, shift = create multi, normal = select)
     if (this.currentPage === 0) {
-      if (this.altHeld) {
+      if (this.altHeld && this.shiftHeld) {
         this.clearAllHotcues(deckNum);
-        LOG.debug("Row1 pad " + buttonIndex + " + Alt: Clear all hotcues on deck " + deckNum, C.R);
+        LOG.debug("Row1 pad " + buttonIndex + " + Alt+Shift: Clear all hotcues on deck " + deckNum, C.R);
       } else if (this.shiftHeld) {
-        this.create4LeadupDropHotcues(deckNum, value);
+        this.createLeadupDropHotcues(deckNum, value);
         LOG.debug("Row1 pad " + buttonIndex + " + Shift: Create multiple hotcues for deck " + deckNum, C.Y);
       } else {
         const deck = parseInt(this.getDeckFromOrder(orderIndex), 10);
@@ -955,7 +995,10 @@ LaunchpadProMK3.createDeckButtonHandler = function(buttonIndex, orderIndex, deck
     if (this.currentPage === 1) {
       const deck = parseInt(this.getDeckFromOrder(orderIndex), 10);
       if (!isNaN(deck)) {
-        if (this.oneDeckCurrent !== deck) {
+        if (this.shiftHeld) {
+          this.createLeadupDropHotcues(deck, value);
+          LOG.debug("Row1 pad " + buttonIndex + " + Shift: Create multiple hotcues on page 1 for deck " + deck, C.Y);
+        } else if (this.oneDeckCurrent !== deck) {
           this.oneDeckCurrent = deck;
           this.updateOneDeckPage();
         } else {
@@ -1039,14 +1082,14 @@ LaunchpadProMK3.initVars = function () {
   LaunchpadProMK3.row1 = ADDRESSES.ROW_1;
   LaunchpadProMK3.row2 = ADDRESSES.ROW_2;
 
-  // Configuration for page selection buttons on row2 (first 4 pads)
+  // Configuration for page selection buttons on row2 (pads 2-5)
   // each button toggles between two pages on normal press
   // alt modifier held + press overrides to access pages 8-11
   // Button 0: Page 0 (Hotcues) ↔ Page 1 (One Deck) | Alt: Page 8 (Animation 1)
   // Button 1: Page 2 (Beatjump) ↔ Page 3 (BPM Scale) | Alt: Page 9 (Animation 2)
   // Button 2: Page 4 (Forward Loop) ↔ Page 5 (Reverse Loop) | Alt: Page 10 (Future)
   // Button 3: Page 6 (Loop Move) ↔ Page 7 (Loop Resize) | Alt: Page 11 (Future)
-  // Note: Row2 pad 5 (index 4) is now dedicated shift modifier (not a page button)
+  // Note: Row2 pad 1 (index 0) is now dedicated shift modifier (not a page button)
   // Note: Row2 pad 6 (index 5) is reserved for Undo
   // Note: Row2 pad 7 (index 6) is reserved for keep playing mode
   LaunchpadProMK3.pageButtonConfig = PAGE_CONFIG.BUTTON_MAP;
@@ -1102,11 +1145,25 @@ LaunchpadProMK3.initVars = function () {
   // LED brightness scaling for different deck states
   // These set how bright the LEDs are for loaded and unloaded decks
   LaunchpadProMK3.deckLoadedActiveDimscale = 0.85  // Bright for active hotcues
-  LaunchpadProMK3.deckLoadedInactiveDimscale = 0.4 // Medium for loaded but inactive
+  LaunchpadProMK3.deckLoadedInactiveDimscale = 0.8 // Medium for loaded but inactive
+  LaunchpadProMK3.deckLoadedDimscale = 1.0         // Full brightness for loaded decks (general)
   LaunchpadProMK3.deckUnloadedDimscale = 0.2       // Dim for unloaded decks
-  // One-deck page specific brightness for the selected deck when unloaded
-  // Lower this so unloaded looks clearly dimmer than loaded (ratio^2)
-  LaunchpadProMK3.oneDeckUnloadedDimscale = 0.39
+  // One-deck page specific brightness for the selected deck
+  LaunchpadProMK3.oneDeckLoadedDimscale = 1.0      // Full brightness when loaded on one-deck page
+  LaunchpadProMK3.oneDeckUnloadedDimscale = 0.8    // Brighter when unloaded on one-deck page (vs 0.2 on other pages)
+  // Extra dimming factor for loop and beatjump pads on one-deck page (multiplied with other dimscales)
+  // LaunchpadProMK3.oneDeckLoopBeatjumpDimFactor = 0.8  // 1.0 = no extra dimming, lower = dimmer
+  LaunchpadProMK3.oneDeckLoopBeatjumpDimFactor = 0.6
+  
+  // Flash darkness factor (used for beat-synced flashing across all pages)
+  LaunchpadProMK3.padFlashDimFactor = 0.9  // how dark pads go when flashing (0.0 = black, 1.0 = no flash)
+  LaunchpadProMK3.padFlashDimFactor16Beat = 0.8  // extra dark for 16-beat markers
+  
+  // Button press dimming (for momentary visual feedback on button presses)
+  LaunchpadProMK3.buttonPressDimFactor = 0.75  // how much darker buttons go when pressed
+  
+  // Visual feedback dimming factors
+  LaunchpadProMK3.bpmScaleBackgroundDimFactor = 0.7  // background dimming for BPM scale animation
 
   // Brightness/contrast control variables for dimmed pads
   // Controls the visual feedback for loaded vs unloaded decks
@@ -1142,6 +1199,23 @@ LaunchpadProMK3.initVars = function () {
   // Track which deck channel was last used for hotcue operations
   LaunchpadProMK3.lastHotcueChannel = "undefined"
 
+  // playposition undo/redo system
+  // track playposition history per deck (max 16 entries)
+  LaunchpadProMK3.playposHistory = {
+    1: [], 2: [], 3: [], 4: []
+  };
+  // track current position in history for redo
+  LaunchpadProMK3.playposHistoryIndex = {
+    1: -1, 2: -1, 3: -1, 4: -1
+  };
+  // track last known position for seek detection
+  LaunchpadProMK3.lastKnownPlaypos = {
+    1: 0, 2: 0, 3: 0, 4: 0
+  };
+  LaunchpadProMK3.lastPlayposCheckTime = {
+    1: 0, 2: 0, 3: 0, 4: 0
+  };
+
   // Modifier button state tracking
   // Track if the shift button is pressed (accesses alternate functions)
   LaunchpadProMK3.shiftHeld = 0;
@@ -1157,6 +1231,10 @@ LaunchpadProMK3.initVars = function () {
 
   // Track global reverse roll state (dedicated toggle applies to all decks)
   LaunchpadProMK3.reverseRollEnabled = false;
+
+  // row0 bank toggle system: Bank A (default controls) vs Bank B (deck controls)
+  // applies to pages that don't have designated row0 setups
+  LaunchpadProMK3.row0BankActive = 'B';
 
   // Hotcue bank switching system - now per-deck to support individual pagination
   // Each deck has its own hotcue bank: 1 (hotcues 1-16), 2 (hotcues 17-32), 3 (hotcues 33-36)
@@ -1265,14 +1343,14 @@ LaunchpadProMK3.initExtras = function () {
   // this is intentional for predictable layout; use DECK_CONSTANTS to customize
 
 
-  // shift modifier button (moved to row2 pad 5)
+  // shift modifier button (moved to row2 pad 1)
   // press and hold to access alternate functions for other pads
-  LaunchpadProMK3.buttons.shift = LaunchpadProMK3.row2[4]
+  LaunchpadProMK3.buttons.shift = LaunchpadProMK3.row2[0]
   // Handler moved to initMidiHandlers()
 
 
-  // Alt modifier button (row1 pad 5) - used for clear all hotcues functionality and secondary page access
-  LaunchpadProMK3.buttons.alt = LaunchpadProMK3.row1[4]
+  // Alt modifier button (row1 pad 1) - with Shift + deck pad: clear all hotcues; also secondary page access
+  LaunchpadProMK3.buttons.alt = LaunchpadProMK3.row1[0]
   // Handler moved to initMidiHandlers()
 
   // Brightness control and hotcue bank switching (row0[0] and row0[1])
@@ -1287,25 +1365,25 @@ LaunchpadProMK3.initExtras = function () {
   // Initialize hotcue bank lights
   LaunchpadProMK3.updateHotcueBankLights();
 
-  // three-function controls for row 1 pads 1-4 on page 0:
+  // three-function controls for row 1 pads 2-5 on page 0:
   // - default: select deck/channel (highlights selection)
   // - shift held: create multiple hotcues (4 leadup + drop + 3 outro)
-  // - alt held: clear all hotcues for the associated deck
+  // - alt+shift held: clear all hotcues for the associated deck
   // note: deck mapping is based on physical order, not deck number
-  // row1 pad 1: maps to physical order 1
-  LaunchpadProMK3.buttons.deckButton1 = LaunchpadProMK3.row1[0]
+  // row1 pad 2: maps to physical order 1
+  LaunchpadProMK3.buttons.deckButton1 = LaunchpadProMK3.row1[1]
   // Handler moved to initMidiHandlers()
 
-  // row1 pad 2: maps to physical order 2
-  LaunchpadProMK3.buttons.deckButton2 = LaunchpadProMK3.row1[1]
+  // row1 pad 3: maps to physical order 2
+  LaunchpadProMK3.buttons.deckButton2 = LaunchpadProMK3.row1[2]
   // Handler moved to initMidiHandlers()
 
-  // row1 pad 3: maps to physical order 3
-  LaunchpadProMK3.buttons.deckButton3 = LaunchpadProMK3.row1[2]
+  // row1 pad 4: maps to physical order 3
+  LaunchpadProMK3.buttons.deckButton3 = LaunchpadProMK3.row1[3]
   // Handler moved to initMidiHandlers()
 
-  // row1 pad 4: maps to physical order 4
-  LaunchpadProMK3.buttons.deckButton4 = LaunchpadProMK3.row1[3]
+  // row1 pad 5: maps to physical order 4
+  LaunchpadProMK3.buttons.deckButton4 = LaunchpadProMK3.row1[4]
   // Handler moved to initMidiHandlers()
 
 
@@ -1328,7 +1406,7 @@ LaunchpadProMK3.initExtras = function () {
   // dedicated slip toggle (moved to row1 pad 7)
   LaunchpadProMK3.buttons.slipToggle = LaunchpadProMK3.row1[6];
   
-  // momentary reverse roll (unused spare control – top-left CC)
+  // row0 bank toggle (Bank A ↔ Bank B; top-left CC)
   LaunchpadProMK3.buttons.reverseRollMomentary = ADDRESSES.REVERSE_ROLL_MOMENTARY
   // Helper to refresh slip LED from current LaunchpadProMK3.slipEnabled
   LaunchpadProMK3.refreshSlipLed = function() {
@@ -1402,7 +1480,7 @@ LaunchpadProMK3.initExtras = function () {
   LaunchpadProMK3.updateSlipStateFromEngine();
 
 
-  // Page button toggle handler for row2 (first 4 pads)
+  // Page button toggle handler for row2 (pads 2-5)
   // normal press: toggles between primary and alt pages
   // alt held + press: overrides to access pages 8-11
   LaunchpadProMK3.handlePageButtonPress = function(buttonIndex) {
@@ -1431,9 +1509,6 @@ LaunchpadProMK3.initExtras = function () {
     LOG.debug("handlePageButtonPress(" + C.O + buttonIndex + C.RE + ") -> target page " + C.O + target, C.G);
     LaunchpadProMK3.selectPage(target);
   };
-
-  // Bind the page selection buttons (row2 pads 1-4) to the toggle handler
-  // Handlers moved to initMidiHandlers()
 
 
   // Hotcue color switching controls
@@ -1523,6 +1598,10 @@ LaunchpadProMK3.setupRow0LoopModeSwitch = function () {
     // Left pad: toggle exit-on-release
     if (left !== undefined) {
       midi.makeInputHandler(0xB0, left, (channel, control, value) => {
+        if (LaunchpadProMK3.row0BankActive === 'B') {
+          LaunchpadProMK3.handleRow0BankB(5, value);
+          return;
+        }
         if (!isRelevantPage()) return;
         if (value === 0) return; // press only
         LaunchpadProMK3.oneDeckLoopExitOnRelease = !LaunchpadProMK3.oneDeckLoopExitOnRelease;
@@ -1535,6 +1614,10 @@ LaunchpadProMK3.setupRow0LoopModeSwitch = function () {
     // Right pad: toggle roll vs set
     if (right !== undefined) {
       midi.makeInputHandler(0xB0, right, (channel, control, value) => {
+        if (LaunchpadProMK3.row0BankActive === 'B') {
+          LaunchpadProMK3.handleRow0BankB(6, value);
+          return;
+        }
         if (!isRelevantPage()) return;
         if (value === 0) return; // press only
         LaunchpadProMK3.oneDeckLoopUsesRoll = !LaunchpadProMK3.oneDeckLoopUsesRoll;
@@ -1563,6 +1646,279 @@ LaunchpadProMK3.updateRow0SelectedDeckSwatch = function () {
     LaunchpadProMK3.sendRGB(pad, rgb);
     LOG.debug("updateRow0SelectedDeckSwatch: deck=" + selectedDeck + " colour=#" + deckColour + " rgb=" + rgb, C.M);
   } catch (e) { DEBUG("updateRow0SelectedDeckSwatch exception: " + e, C.R); }
+};
+
+// Setup handler for row0[4] (deck swatch in Bank A, cue button in Bank B)
+LaunchpadProMK3.setupRow0Pad4Handler = function () {
+  try {
+    if (!LaunchpadProMK3.row0) return;
+    const pad = LaunchpadProMK3.row0[4];
+    if (pad === undefined) return;
+    
+    midi.makeInputHandler(0xB0, pad, (channel, control, value) => {
+      if (LaunchpadProMK3.row0BankActive === 'B') {
+        LaunchpadProMK3.handleRow0BankB(4, value);
+      }
+      // Bank A has no action for row0[4] (it's just a visual indicator)
+    });
+    LOG.debug("setupRow0Pad4Handler: handler attached to row0[4]", C.Y);
+  } catch (e) { DEBUG("setupRow0Pad4Handler exception: " + e, C.R); }
+};
+
+
+// MARK: ROW0 BANK B - DECK CONTROLS
+
+/**
+ * update row0 display for Bank B (deck controls)
+ * pad 1: cue, pad 2: play/pause, pad 3: eject, pad 4: beats translate half, pad 5: undo/redo seek, pad 6: load, pad 7-8: library down/up
+ * @returns {void}
+ */
+LaunchpadProMK3.updateRow0BankB = function () {
+  try {
+    if (!LaunchpadProMK3.row0) return;
+    const selectedDeck = LaunchpadProMK3.oneDeckCurrent || 1;
+    const channel = `[Channel${selectedDeck}]`;
+    
+    // pad 0: cue (yellow)
+    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[0], COLORS.RGB.BANK_B_CUE);
+    
+    // pad 1: play/pause (green if playing, dim if not)
+    const playing = engine.getValue(channel, "play");
+    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[1], playing ? COLORS.RGB.BANK_B_PLAY : COLORS.RGB.BANK_B_PLAY_DIM);
+    
+    // pad 2: eject (red)
+    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[2], COLORS.RGB.BANK_B_EJECT);
+    
+    // pad 3: beats translate half (orange)
+    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[3], [127, 64, 0]);
+    
+    // pad 4: undo/redo seek (purple)
+    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[4], [90, 0, 127]);
+    
+    // pad 5: load selected track (cyan)
+    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[5], COLORS.RGB.BANK_B_LOAD);
+    
+    // pad 6: library track down (blue)
+    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[6], COLORS.RGB.BANK_B_LIBRARY);
+    
+    // pad 7: library track up (blue)
+    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[7], COLORS.RGB.BANK_B_LIBRARY);
+    
+    LOG.debug("updateRow0BankB: updated Bank B display for deck " + selectedDeck, C.M);
+  } catch (e) { DEBUG("updateRow0BankB exception: " + e, C.R); }
+};
+
+/**
+ * setup MIDI handlers for row0 Bank B (deck controls)
+ * called once during initialization
+ * stores Bank B handler functions for later use
+ * @returns {void}
+ */
+LaunchpadProMK3.setupRow0BankB = function () {
+  try {
+    // setup engine connection for play state feedback and playposition recording
+    LaunchpadProMK3.forEachDeck((deckNum, channel) => {
+      engine.makeConnection(channel, "play", (value, _group, _control) => {
+        // update play/pause LED if Bank B is active and this is the selected deck
+        if (LaunchpadProMK3.row0BankActive === 'B' && 
+            (LaunchpadProMK3.oneDeckCurrent || 1) === deckNum) {
+          const playing = value > 0;
+          LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[1], playing ? COLORS.RGB.BANK_B_PLAY : COLORS.RGB.BANK_B_PLAY_DIM);
+        }
+        // record playposition whenever play state changes (for undo/redo seek)
+        if (value > 0) {
+          LaunchpadProMK3.recordPlayposition(deckNum);
+        }
+      });
+      
+      // record playposition when cue button is pressed
+      engine.makeConnection(channel, "cue_indicator", (value, _group, _control) => {
+        if (value > 0) {
+          LaunchpadProMK3.recordPlayposition(deckNum);
+        }
+      });
+      
+      // record playposition when any hotcue is activated (monitor hotcue 1 as proxy)
+      for (let i = 1; i <= 8; i++) {
+        engine.makeConnection(channel, `hotcue_${i}_enabled`, (value, _group, _control) => {
+          LaunchpadProMK3.recordPlayposition(deckNum);
+        });
+      }
+      
+      // detect manual seeks by monitoring playposition for discontinuous jumps
+      engine.makeConnection(channel, "playposition", (value, _group, _control) => {
+        const now = Date.now();
+        const lastPos = LaunchpadProMK3.lastKnownPlaypos[deckNum];
+        const lastTime = LaunchpadProMK3.lastPlayposCheckTime[deckNum];
+        const timeDiff = (now - lastTime) / 1000; // seconds
+        const isPlaying = engine.getValue(channel, "play") > 0;
+        
+        // detect discontinuous jump (manual seek)
+        if (timeDiff > 0.1) { // only check if at least 100ms has passed
+          const expectedDiff = isPlaying ? timeDiff * engine.getValue(channel, "rate_ratio") : 0;
+          const trackDuration = engine.getValue(channel, "duration");
+          const expectedPos = lastPos + (expectedDiff / trackDuration);
+          const actualDiff = Math.abs(value - expectedPos);
+          
+          // if position jumped more than 0.5 seconds worth, it's a manual seek
+          if (actualDiff > 0.5 / trackDuration && trackDuration > 0) {
+            LaunchpadProMK3.recordPlayposition(deckNum);
+          }
+        }
+        
+        LaunchpadProMK3.lastKnownPlaypos[deckNum] = value;
+        LaunchpadProMK3.lastPlayposCheckTime[deckNum] = now;
+      });
+    });
+    
+    LOG.debug("setupRow0BankB: Bank B engine connections established", C.Y);
+  } catch (e) { DEBUG("setupRow0BankB exception: " + e, C.R); }
+};
+
+/**
+ * handle row0 Bank B pad press for a specific pad
+ * @param {number} padIndex - pad index (0-7)
+ * @param {number} value - MIDI value
+ * @returns {void}
+ */
+LaunchpadProMK3.handleRow0BankB = function(padIndex, value) {
+  try {
+    const selectedDeck = LaunchpadProMK3.oneDeckCurrent || 1;
+    const deckChannel = `[Channel${selectedDeck}]`;
+    
+    switch(padIndex) {
+      case 0: // cue (momentary)
+        engine.setValue(deckChannel, "cue_default", value > 0 ? 1 : 0);
+        LOG.debug("Row0 Bank B: cue " + (value > 0 ? "pressed" : "released") + " for deck " + selectedDeck, C.G);
+        break;
+      case 1: // play/pause
+        if (value === 0) return;
+        const currentPlay = engine.getValue(deckChannel, "play");
+        engine.setValue(deckChannel, "play", currentPlay ? 0 : 1);
+        LOG.debug("Row0 Bank B: toggled play/pause for deck " + selectedDeck, C.G);
+        break;
+      case 2: // eject
+        if (value === 0) return;
+        engine.setValue(deckChannel, "eject", 1);
+        LOG.debug("Row0 Bank B: eject deck " + selectedDeck, C.G);
+        break;
+      case 3: // beats translate half
+        if (value === 0) return;
+        engine.setValue(deckChannel, "beats_translate_half", 1);
+        LOG.debug("Row0 Bank B: beats translate half for deck " + selectedDeck, C.G);
+        break;
+      case 4: // undo/redo seek
+        if (value === 0) return;
+        if (LaunchpadProMK3.shiftHeld) {
+          LaunchpadProMK3.redoSeek(selectedDeck);
+        } else {
+          LaunchpadProMK3.undoSeek(selectedDeck);
+        }
+        break;
+      case 5: // load selected track
+        if (value === 0) return;
+        engine.setValue(deckChannel, "LoadSelectedTrack", 1);
+        LOG.debug("Row0 Bank B: load selected track to deck " + selectedDeck, C.G);
+        break;
+      case 6: // library track down
+        if (value === 0) return;
+        engine.setValue("[Playlist]", "SelectTrackKnob", 1);
+        LOG.debug("Row0 Bank B: library track down", C.G);
+        break;
+      case 7: // library track up
+        if (value === 0) return;
+        engine.setValue("[Playlist]", "SelectTrackKnob", -1);
+        LOG.debug("Row0 Bank B: library track up", C.G);
+        break;
+      default:
+        // pads 3-4 unused in Bank B
+        break;
+    }
+  } catch (e) { DEBUG("handleRow0BankB exception: " + e, C.R); }
+};
+
+/**
+ * update row0 display for Bank A (default controls)
+ * restores all Bank A row0 LEDs
+ * @returns {void}
+ */
+LaunchpadProMK3.updateRow0BankA = function () {
+  try {
+    if (!LaunchpadProMK3.row0) return;
+    
+    // update brightness controls / bank indicators (row0[0] and row0[1])
+    LaunchpadProMK3.updateHotcueBankLights();
+    
+    // update hotcue color switches (row0[2] and row0[3])
+    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[2], ...COLORS.RGB.HOTCUE_PREV);
+    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[3], ...COLORS.RGB.HOTCUE_NEXT);
+    
+    // update deck swatch (row0[4])
+    LaunchpadProMK3.updateRow0SelectedDeckSwatch();
+    
+    // update loop mode switches (row0[5] and row0[6])
+    LaunchpadProMK3.updateRow0LoopModeSwitch();
+    
+    // update effects toggle (row0[7])
+    if (LaunchpadProMK3.allEffectsEnabled) {
+      LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[7], ...COLORS.RGB.EFFECTS_ON);
+    } else {
+      LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[7], ...COLORS.RGB.EFFECTS_OFF);
+    }
+    
+    LOG.debug("updateRow0BankA: restored Bank A display", C.M);
+  } catch (e) { DEBUG("updateRow0BankA exception: " + e, C.R); }
+};
+
+/**
+ * toggle between row0 Bank A and Bank B
+ * @returns {void}
+ */
+LaunchpadProMK3.toggleRow0Bank = function () {
+  try {
+    LaunchpadProMK3.row0BankActive = (LaunchpadProMK3.row0BankActive === 'A') ? 'B' : 'A';
+    LOG.debug("toggleRow0Bank: switched to Bank " + LaunchpadProMK3.row0BankActive, C.M);
+    
+    // pages with dedicated row0 setups (animation pages)
+    const pagesWithDedicatedRow0 = [8, 9];
+    const currentPage = LaunchpadProMK3.currentPage;
+    
+    // update row0 display based on current bank
+    if (LaunchpadProMK3.row0BankActive === 'B') {
+      // don't override dedicated row0 pages
+      if (pagesWithDedicatedRow0.indexOf(currentPage) === -1) {
+        LaunchpadProMK3.updateRow0BankB();
+      }
+    } else {
+      // restore Bank A display
+      if (pagesWithDedicatedRow0.indexOf(currentPage) === -1) {
+        LaunchpadProMK3.updateRow0BankA();
+      } else {
+        // for animation pages, just refresh normally
+        LaunchpadProMK3.refreshCurrentPage();
+      }
+    }
+    
+    // update the toggle pad LED
+    LaunchpadProMK3.updateRow0BankToggleLED();
+  } catch (e) { DEBUG("toggleRow0Bank exception: " + e, C.R); }
+};
+
+/**
+ * update LED for row0 bank toggle pad (0x5A)
+ * @returns {void}
+ */
+LaunchpadProMK3.updateRow0BankToggleLED = function () {
+  try {
+    const pad = ADDRESSES.REVERSE_ROLL_MOMENTARY;
+    if (LaunchpadProMK3.row0BankActive === 'A') {
+      // Bank A active: dim purple
+      LaunchpadProMK3.sendRGB(pad, COLORS.RGB.BANK_TOGGLE_A);
+    } else {
+      // Bank B active: bright purple
+      LaunchpadProMK3.sendRGB(pad, COLORS.RGB.BANK_TOGGLE_B);
+    }
+  } catch (e) { DEBUG("updateRow0BankToggleLED exception: " + e, C.R); }
 };
 
  
@@ -1639,7 +1995,14 @@ LaunchpadProMK3.refreshCurrentPage = function() {
     
     const updater = pageUpdaters[LaunchpadProMK3.currentPage];
     if (updater) {
-      return updater();
+      updater();
+    }
+    
+    // if Bank B is active and this page doesn't have dedicated row0, override row0 with Bank B
+    const pagesWithDedicatedRow0 = [8, 9];
+    if (LaunchpadProMK3.row0BankActive === 'B' && 
+        pagesWithDedicatedRow0.indexOf(LaunchpadProMK3.currentPage) === -1) {
+      LaunchpadProMK3.updateRow0BankB();
     }
   } catch (e) { DEBUG("refreshCurrentPage exception: " + e, C.Y); }
 };
@@ -1785,7 +2148,7 @@ LaunchpadProMK3.handleLoopControl = function(channel, padAddress, gridPosition, 
               try { if (isReverse) { engine.setValue(channel, CONTROLS.LOOP_ANCHOR, 1); } } catch (e) { DEBUG("set loop_anchor exception: " + e, C.R); }
               try { engine.setValue(channel, control, 1); } catch (e) { DEBUG("engage roll control exception: " + e, C.R); }
               LaunchpadProMK3.oneDeckActiveRollByDeck[deckNumLocal] = { pad: padAddress, control: control };
-              try { LaunchpadProMK3.sendRGB(padAddress, ...COLORS.RGB.ACTIVE_GREEN); } catch (e) { DEBUG("sendRGB active green exception: " + e, C.R); }
+              try { LaunchpadProMK3.sendRGB(padAddress, COLORS.RGB.ACTIVE_GREEN); } catch (e) { DEBUG("sendRGB active green exception: " + e, C.R); }
             } catch (e) { DEBUG("momentary roll press error: " + e, C.Y); }
           } else {
             // release: stop only if this pad is active
@@ -1833,7 +2196,7 @@ LaunchpadProMK3.handleLoopControl = function(channel, padAddress, gridPosition, 
             try { engine.setValue(channel, control, 1); } catch (e) { DEBUG("engage roll control exception: " + e, C.R); }
             LaunchpadProMK3.oneDeckActiveRollByDeck[deckNumLocal] = { pad: padAddress, control: control };
             // keep it visibly green immediately; overlay will keep it
-            try { LaunchpadProMK3.sendRGB(padAddress, 0x00, 0xFF, 0x00); } catch (e) { DEBUG("sendRGB green exception: " + e, C.R); }
+            try { LaunchpadProMK3.sendRGB(padAddress, COLORS.RGB.ACTIVE_GREEN); } catch (e) { DEBUG("sendRGB green exception: " + e, C.R); }
             LaunchpadProMK3.requestLoopLEDRefresh(1);
           } catch (e) { DEBUG("latched roll toggle error: " + e, C.Y); }
         }
@@ -1896,9 +2259,9 @@ LaunchpadProMK3.handleLoopControl = function(channel, padAddress, gridPosition, 
               LaunchpadProMK3.oneDeckActiveRollByDeck[deckNumLocal] = null;
             }
           } catch (e) { DEBUG("clear roll before loop exception: " + e, C.R); }
-          script.triggerControl(channel, control, 50);
+          script.triggerControl(channel, control, TIMING.TRIGGER_CONTROL_STANDARD);
           // immediate feedback and optimistic latch: show green now; verify shortly after
-          try { LaunchpadProMK3.sendRGB(padAddress, 0x00, 0xFF, 0x00); } catch (e) { DEBUG("sendRGB green exception: " + e, C.R); }
+          try { LaunchpadProMK3.sendRGB(padAddress, COLORS.RGB.ACTIVE_GREEN); } catch (e) { DEBUG("sendRGB green exception: " + e, C.R); }
           LaunchpadProMK3.oneDeckActiveLoopPad = padAddress;
           // verify loop state shortly after, but throttle to a single timer to avoid stacked repaints
           if (LaunchpadProMK3._loopVerifyTimerId) {
@@ -2160,7 +2523,7 @@ LaunchpadProMK3.handleLoopControl = function(channel, padAddress, gridPosition, 
  * @returns {void}
  */
 LaunchpadProMK3.initMidiHandlers = function () {
-  // shift modifier button (row1[4])
+  // shift modifier button (row2[0])
   midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.shift, (channel, control, value, status) => {
     if (value !== 0) {
       LaunchpadProMK3.shiftHeld = true;
@@ -2186,7 +2549,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
   // Initial LED for shift (released state) — sea green
   LaunchpadProMK3.sendRGB(LaunchpadProMK3.buttons.shift, ...COLORS.RGB.SHIFT_OFF);
 
-  // Alt modifier button (row1 pad 5)
+  // Alt modifier button (row1 pad 1)
   midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.alt, (channel, control, value, status) => {
     if (value !== 0) {
       LaunchpadProMK3.altHeld = true;
@@ -2206,6 +2569,10 @@ LaunchpadProMK3.initMidiHandlers = function () {
 
   // Brightness controls and hotcue bank cycling
   midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.brightnessControlDown, (channel, control, value, status) => {
+    if (LaunchpadProMK3.row0BankActive === 'B') {
+      LaunchpadProMK3.handleRow0BankB(0, value);
+      return;
+    }
     if (value !== 0) {
       if (LaunchpadProMK3.shiftHeld) {
         LaunchpadProMK3.cycleHotcueBankAllDecks();
@@ -2217,6 +2584,10 @@ LaunchpadProMK3.initMidiHandlers = function () {
     }
   });
   midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.brightnessControlUp, (channel, control, value, status) => {
+    if (LaunchpadProMK3.row0BankActive === 'B') {
+      LaunchpadProMK3.handleRow0BankB(1, value);
+      return;
+    }
     if (value !== 0) {
       if (LaunchpadProMK3.shiftHeld) {
         LaunchpadProMK3.cycleHotcueBankAllDecks();
@@ -2234,10 +2605,10 @@ LaunchpadProMK3.initMidiHandlers = function () {
   // Row1 deck buttons (hotcue helper / page 1 deck select)
   // consolidated using factory pattern - maps button to order and deck
   const deckButtonMap = [
-    { button: 1, order: 1, deck: 3 },  // row1 pad 1 -> physical order 1 -> deck 3 (magenta)
-    { button: 2, order: 2, deck: 1 },  // row1 pad 2 -> physical order 2 -> deck 1 (blue)
-    { button: 3, order: 3, deck: 2 },  // row1 pad 3 -> physical order 3 -> deck 2 (yellow)
-    { button: 4, order: 4, deck: 4 }   // row1 pad 4 -> physical order 4 -> deck 4 (green)
+    { button: 1, order: 1, deck: 3 },  // row1 pad 2 -> physical order 1 -> deck 3 (magenta)
+    { button: 2, order: 2, deck: 1 },  // row1 pad 3 -> physical order 2 -> deck 1 (blue)
+    { button: 3, order: 3, deck: 2 },  // row1 pad 4 -> physical order 3 -> deck 2 (yellow)
+    { button: 4, order: 4, deck: 4 }   // row1 pad 5 -> physical order 4 -> deck 4 (green)
   ];
   deckButtonMap.forEach(({button, order, deck}) => {
     midi.makeInputHandler(
@@ -2306,13 +2677,13 @@ LaunchpadProMK3.initMidiHandlers = function () {
       }
       // Normal press: toggle slip mode globally
       LaunchpadProMK3.setSlipEnabled(!LaunchpadProMK3.slipEnabled);
-      LOG.debug("Slip " + (LaunchpadProMK3.slipEnabled ? "enabled" : "disabled") + " by row2[4]", C.C);
+      LOG.debug("Slip " + (LaunchpadProMK3.slipEnabled ? "enabled" : "disabled") + " by row1[6]", C.C);
     }
   });
 
-  // Page selection buttons (row2 pads 1-4)
+  // Page selection buttons (row2 pads 2-5)
   for (let i = 0; i < LaunchpadProMK3.pageButtonConfig.length; i += 1) {
-    midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.row2[i], ((idx) => (channel, control, value, status, _group) => {
+    midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.row2[i + 1], ((idx) => (channel, control, value, status, _group) => {
       if (value !== 0) { LaunchpadProMK3.handlePageButtonPress(idx); }
     })(i));
   }
@@ -2322,6 +2693,10 @@ LaunchpadProMK3.initMidiHandlers = function () {
 
   // Hotcue color switching controls
   midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.hotcueColorSwitchPrev, (channel, control, value, status, group) => {
+    if (LaunchpadProMK3.row0BankActive === 'B') {
+      LaunchpadProMK3.handleRow0BankB(2, value);
+      return;
+    }
     if (value !== 0) {
       let targetChannel = LaunchpadProMK3.lastHotcueChannel;
       if (typeof targetChannel === "undefined" || !targetChannel) {
@@ -2332,6 +2707,10 @@ LaunchpadProMK3.initMidiHandlers = function () {
     }
   });
   midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.hotcueColorSwitchNext, (channel, control, value, status, group) => {
+    if (LaunchpadProMK3.row0BankActive === 'B') {
+      LaunchpadProMK3.handleRow0BankB(3, value);
+      return;
+    }
     if (value !== 0) {
       let targetChannel = LaunchpadProMK3.lastHotcueChannel;
       if (typeof targetChannel === "undefined" || !targetChannel) {
@@ -2347,6 +2726,10 @@ LaunchpadProMK3.initMidiHandlers = function () {
   LaunchpadProMK3.sendRGB(LaunchpadProMK3.buttons.hotcueColorSwitchNext, ...COLORS.RGB.HOTCUE_NEXT); // next = green
   // Toggle all effects (row0 pad 8)
   midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.allEffectsEnabled, (channel, control, value, status, group) => {
+    if (LaunchpadProMK3.row0BankActive === 'B') {
+      LaunchpadProMK3.handleRow0BankB(7, value);
+      return;
+    }
     if (value === MIDI.VELOCITY_MAX) {  // Button pressed
       LOG.debug("Row0 pad 8 held down - clear all hotcues mode active", C.O);
 
@@ -2408,26 +2791,22 @@ LaunchpadProMK3.initMidiHandlers = function () {
     }
   });
   
-  // momentary reverse roll pad (press = engage; release = disengage)
-  // bright scarlet when idle, darker scarlet while held
+  // row0 bank toggle pad (0x5A) - toggle between Bank A (default) and Bank B (deck controls)
   (function() {
-    const brightScarlet = [0xFF, 0x28, 0x10];
-    const darkScarlet   = [0x40, 0x06, 0x04];
     const pad = LaunchpadProMK3.buttons.reverseRollMomentary;
     midi.makeInputHandler(MIDI.CONTROL_CHANGE, pad, (channel, control, value, status, _group) => {
-      // always act on the currently selected deck (default to Deck 1)
-      const selectedDeck = LaunchpadProMK3.oneDeckCurrent || 1;
-      const targetChannel = `[Channel${selectedDeck}]`;
       if (value !== 0) {
-        engine.setValue(targetChannel, "reverseroll", 1);
-        LaunchpadProMK3.sendRGB(pad, darkScarlet);
-      } else {
-        engine.setValue(targetChannel, "reverseroll", 0);
-        LaunchpadProMK3.sendRGB(pad, brightScarlet);
+        LaunchpadProMK3.toggleRow0Bank();
       }
     });
-    // initial LED (idle)
-    LaunchpadProMK3.sendRGB(pad, brightScarlet);
+    // setup Bank B handlers (once)
+    LaunchpadProMK3.setupRow0BankB();
+    // setup row0[4] handler (deck swatch in Bank A, cue in Bank B)
+    LaunchpadProMK3.setupRow0Pad4Handler();
+    // setup row0[5] and row0[6] handlers (loop mode in Bank A, load/library in Bank B)
+    LaunchpadProMK3.setupRow0LoopModeSwitch();
+    // initial LED (Bank B by default)
+    LaunchpadProMK3.updateRow0BankToggleLED();
   })();
   
 };
@@ -2591,7 +2970,7 @@ LaunchpadProMK3.Deck = function (deckNum) {
               let actualHotcueNum = LaunchpadProMK3.hotcueNumForGridIndex(deckNum, padGridIndex);
               LOG.debug("Deck(" + C.O + deckNum + C.RE + ") (input): shift, hotcue clear " + C.RE + actualHotcueNum + C.G + " on " + C.RE + this.currentDeck, C.G);
               // helper function to toggle hotcue clear control on then off
-              script.triggerControl(this.currentDeck, "hotcue_" + actualHotcueNum + "_clear", 50);
+              script.triggerControl(this.currentDeck, "hotcue_" + actualHotcueNum + "_clear", TIMING.TRIGGER_CONTROL_STANDARD);
               // has to be full page refresh because a track could be on two decks
               LaunchpadProMK3.updateHotcuePages();
               LOG.debug("Deck(" + C.O + deckNum + C.RE + ") (input): leaving hotcue page btton press..", 0, 1, null, C.R);
@@ -2633,13 +3012,13 @@ LaunchpadProMK3.Deck = function (deckNum) {
                   LaunchpadProMK3.lastHotcueChannel = selectedChannel;
                   const hotcueName = "hotcue_" + actualHotcueNum;
                   LaunchpadProMK3.lastHotcue.unshift([selectedChannel, hotcueName, padAddress, selectedDeck]);
-                  engine.beginTimer(50, function () { LaunchpadProMK3.updateHotcuePages(selectedDeck); }, true);
+                  engine.beginTimer(TIMING.HOTCUE_UPDATE_DELAY, function () { LaunchpadProMK3.updateHotcuePages(selectedDeck); }, true);
                 } else if (!LaunchpadProMK3.keepPlayingMode) {
                   engine.setValue(selectedChannel, "hotcue_" + actualHotcueNum + "_activate", 0);
                 }
               } else if (LaunchpadProMK3.shiftHeld) {
                 if (value !== 0) {
-                  script.triggerControl(selectedChannel, "hotcue_" + actualHotcueNum + "_clear", 50);image
+                  script.triggerControl(selectedChannel, "hotcue_" + actualHotcueNum + "_clear", TIMING.TRIGGER_CONTROL_STANDARD);
                   LaunchpadProMK3.updateHotcuePages(selectedDeck);
                 }
               }
@@ -2650,7 +3029,7 @@ LaunchpadProMK3.Deck = function (deckNum) {
                 const beatjumpIndex = gridPosition - 32; // 0..15
                 const beatjumpControl = LaunchpadProMK3.beatjumpControls[beatjumpIndex];
                 if (beatjumpControl) {
-                  script.triggerControl(selectedChannel, beatjumpControl, 50);
+                  script.triggerControl(selectedChannel, beatjumpControl, TIMING.TRIGGER_CONTROL_STANDARD);
                   LOG.debug("Page 1 BEATJUMP: " + C.O + beatjumpControl + C.RE + " on deck " + C.O + selectedDeck + C.RE, 1, 0, null, C.G);
                 }
               }
@@ -2715,7 +3094,7 @@ LaunchpadProMK3.Deck = function (deckNum) {
           if (value !== 0) {
             // what control in the array is activated with this pad?
             let beatjumpControlSel = LaunchpadProMK3.beatjumpControls[hotcueNum - 1];
-            script.triggerControl(this.currentDeck, beatjumpControlSel, 50);
+            script.triggerControl(this.currentDeck, beatjumpControlSel, TIMING.TRIGGER_CONTROL_STANDARD);
             LOG.debug("Deck(" + C.O + deckNum + C.RE + ") (input): BEATJUMP " + C.O + beatjumpControlSel + C.RE + " on deck " + this.currentDeck, 1, 0, null, C.G);
           }
         };
@@ -2744,7 +3123,7 @@ LaunchpadProMK3.Deck = function (deckNum) {
                 bpmScaleColumnsControl = (firstDigit % 2 === 0) ? "stars_up" : "stars_down";
               }
               // trigger the control (on then off)
-              script.triggerControl(this.currentDeck, bpmScaleColumnsControl, 50);
+              script.triggerControl(this.currentDeck, bpmScaleColumnsControl, TIMING.TRIGGER_CONTROL_STANDARD);
               LOG.debug("Deck(" + C.O + deckNum + C.G + ") (input): bpmSCALE " + C.O + bpmScaleColumnsControl, 1, 0, null, C.G);
               // refresh all the pads
               LaunchpadProMK3.updateBpmScalePage();
@@ -2783,7 +3162,7 @@ LaunchpadProMK3.Deck = function (deckNum) {
               const beats = beatAmounts[column];
                 const direction = (padIndexWithinSlice < 8) ? "backward" : "forward";
                 const control = `loop_move_${beats}_${direction}`;
-                script.triggerControl(this.currentDeck, control, 50);
+                script.triggerControl(this.currentDeck, control, TIMING.TRIGGER_CONTROL_STANDARD);
               LOG.debug("LoopMove: " + C.O + control + C.RE + " on " + C.O + this.currentDeck, C.G);
             }
           }
@@ -2800,13 +3179,13 @@ LaunchpadProMK3.Deck = function (deckNum) {
               if (column < 4) {
                 // Double (4 - column) times: col0=4x, col1=3x, col2=2x, col3=1x
                 for (let i = 0; i < (4 - column); i += 1) {
-                  script.triggerControl(this.currentDeck, "loop_double", 50);
+                  script.triggerControl(this.currentDeck, "loop_double", TIMING.TRIGGER_CONTROL_STANDARD);
                 }
                 LOG.debug("LoopResize: loop_double x" + (4 - column) + " on " + C.O + this.currentDeck, C.G);
               } else {
                 // Halve (column - 3) times: col4=1x, col5=2x, col6=3x, col7=4x
                 for (let i = 0; i < (column - 3); i += 1) {
-                  script.triggerControl(this.currentDeck, "loop_halve", 50);
+                  script.triggerControl(this.currentDeck, "loop_halve", TIMING.TRIGGER_CONTROL_STANDARD);
                 }
                 LOG.debug("LoopResize: loop_halve x" + (column - 3) + " on " + C.O + this.currentDeck, C.G);
               }
@@ -2820,6 +3199,8 @@ LaunchpadProMK3.Deck = function (deckNum) {
       sendRGB: function (color_obj) {
         if (LaunchpadProMK3.currentPage === 0) {
           let deckLoaded = engine.getValue(channel, "track_loaded");
+          // NOTE: bit shift >> 1 divides RGB values by 2 (reduces brightness by 50%)
+          // This is intentional dimming for components.js hotcue button colors
           LaunchpadProMK3.sendRGB(this.padAddress, color_obj.red >> 1, color_obj.green >> 1, color_obj.blue >> 1);
         }
       } //end sendrgb method
@@ -3738,26 +4119,13 @@ LaunchpadProMK3.bindAnimationRow0Controls = function () {
 // restore original row0 colors when leaving animation pages
 LaunchpadProMK3.restoreRow0Colors = function() {
   if (!LaunchpadProMK3.row0) return;
-  const r0 = LaunchpadProMK3.row0;
   
-  // r0[0], r0[1] = brightness (handled by brightness system)
-  
-  // r0[2] = hotcue color prev (red)
-  LaunchpadProMK3.sendRGB(r0[2], ...COLORS.RGB.HOTCUE_PREV);
-  
-  // r0[3] = hotcue color next (green)
-  LaunchpadProMK3.sendRGB(r0[3], ...COLORS.RGB.HOTCUE_NEXT);
-  
-  // r0[4] = deck swatch
-  LaunchpadProMK3.updateRow0SelectedDeckSwatch();
-  
-  // r0[5], r0[6] = loop mode switches
-  LaunchpadProMK3.updateRow0LoopModeSwitch();
-  
-  // r0[7] = effects toggle
-  const effectsColor = LaunchpadProMK3.allEffectsEnabled ? 
-    COLORS.RGB.EFFECTS_ON : COLORS.RGB.EFFECTS_OFF;
-  LaunchpadProMK3.sendRGB(r0[7], ...effectsColor);
+  // restore based on active bank
+  if (LaunchpadProMK3.row0BankActive === 'B') {
+    LaunchpadProMK3.updateRow0BankB();
+  } else {
+    LaunchpadProMK3.updateRow0BankA();
+  }
 };
 
 
@@ -3774,32 +4142,32 @@ LaunchpadProMK3.paintAnimationRow0 = function(shiftMode) {
     // r0[0], r0[1] = brightness (handled elsewhere)
     
     // r0[2] = hue - (magenta dim)
-    LaunchpadProMK3.sendRGB(r0[2], 80, 0, 80);
+    LaunchpadProMK3.sendRGB(r0[2], COLORS.RGB.ANIM_HUE_DEC);
     
     // r0[3] = hue + (magenta bright)
-    LaunchpadProMK3.sendRGB(r0[3], 120, 0, 120);
+    LaunchpadProMK3.sendRGB(r0[3], COLORS.RGB.ANIM_HUE_INC);
     
     // r0[4] = speed - (red, brighter when held)
-    LaunchpadProMK3.sendRGB(r0[4], 45, 11, 11);
+    LaunchpadProMK3.sendRGB(r0[4], COLORS.RGB.ANIM_SPEED_DEC);
     
     // r0[5] = speed + (blue)
-    LaunchpadProMK3.sendRGB(r0[5], 11, 23, 45);
+    LaunchpadProMK3.sendRGB(r0[5], COLORS.RGB.ANIM_SPEED_INC);
     
     // r0[6] = auto-hue toggle (green when on, dim when off)
-    const autoHueColor = anim.autoHue ? [0, 120, 0] : [0, 20, 0];
-    LaunchpadProMK3.sendRGB(r0[6], ...autoHueColor);
+    const autoHueColor = anim.autoHue ? COLORS.RGB.ANIM_AUTO_HUE_ON : COLORS.RGB.ANIM_AUTO_HUE_OFF;
+    LaunchpadProMK3.sendRGB(r0[6], autoHueColor);
     
     // r0[7] = next style (yellow/orange for style cycling)
-    LaunchpadProMK3.sendRGB(r0[7], 120, 80, 0);
+    LaunchpadProMK3.sendRGB(r0[7], COLORS.RGB.ANIM_NEXT_STYLE);
     
   } else {
     // shift mode colors (auto-cycle controls)
     
     // r0[2] = prev variant (dim yellow)
-    LaunchpadProMK3.sendRGB(r0[2], 80, 80, 0);
+    LaunchpadProMK3.sendRGB(r0[2], COLORS.RGB.ANIM_VARIANT_PREV);
     
     // r0[3] = next variant (bright yellow)
-    LaunchpadProMK3.sendRGB(r0[3], 120, 120, 0);
+    LaunchpadProMK3.sendRGB(r0[3], COLORS.RGB.ANIM_VARIANT_NEXT);
     
     // r0[4] = cycle interval (color shows current interval)
     const intervalBrightness = anim.autoCycleInterval === 4 ? 40 : 
@@ -4220,9 +4588,9 @@ LaunchpadProMK3.dimForState = function(rgb, state) {
 LaunchpadProMK3.trackWithIntroOutro = function (value, deckNum, padAddress) {
   if (value > 0) {
     LOG.debug("trackWithIntroOutro(" + C.O + deckNum + C.O + ") pad " + C.O + padAddress + C.RE + "   deckLoaded " + C.O + value + C.RE)
-    LaunchpadProMK3.sendRGB(padAddress, 0x00, 0x00, 0xFF);
+    LaunchpadProMK3.sendRGB(padAddress, COLORS.RGB.BLUE);
   } else {
-    LaunchpadProMK3.sendRGB(padAddress, 0x00, 0x00, 0x00);
+    LaunchpadProMK3.sendRGB(padAddress, COLORS.RGB.BLACK);
   }
 };
 
@@ -4347,7 +4715,7 @@ LaunchpadProMK3.sidepadDeckColour = function (d) {
   
     // Base color for page buttons (desaturated purple-ish)
     for (let i = 0; i < LaunchpadProMK3.pageButtonConfig.length; i += 1) {
-      LaunchpadProMK3.sendRGB(row2[i], 127, 110, 127);
+      LaunchpadProMK3.sendRGB(row2[i + 1], COLORS.RGB.PAGE_BUTTON_BASE);
     }
 
     // Determine which row2 button corresponds to the current page and whether it's an alt
@@ -4362,13 +4730,13 @@ LaunchpadProMK3.sidepadDeckColour = function (d) {
 
     if (highlightIndex !== null) {
       const rgb = isAlt ? LaunchpadProMK3.pageAltHighlightRgb : LaunchpadProMK3.pagePrimaryHighlightRgb;
-      LaunchpadProMK3.sendRGB(row2[highlightIndex], rgb);
+      LaunchpadProMK3.sendRGB(row2[highlightIndex + 1], rgb);
     }
 
     // Highlight 4th button when on animation pages (8/9)
     if (LaunchpadProMK3.currentPage === 8 || LaunchpadProMK3.currentPage === 9) {
       const rgb = LaunchpadProMK3.pageAltHighlightRgb;
-      LaunchpadProMK3.sendRGB(row2[3], rgb);
+      LaunchpadProMK3.sendRGB(row2[4], rgb);
     }
 
     // ensure Undo button (row2 pad 6) LED is set and not overridden by page paints
@@ -4720,6 +5088,10 @@ LaunchpadProMK3.applyLinearGradientToSpecificPads = function (deck, pads, startR
       } catch (e) {}
       rgb = LaunchpadProMK3.darkenRGBColour(rgb, dimRatio);
     }
+    // Apply extra dimming factor for loop pads on one-deck page
+    if (LaunchpadProMK3.currentPage === 1) {
+      rgb = LaunchpadProMK3.darkenRGBColour(rgb, LaunchpadProMK3.oneDeckLoopBeatjumpDimFactor);
+    }
     LaunchpadProMK3.sendRGB(pad, rgb[0], rgb[1], rgb[2]);
   }
 };
@@ -4753,6 +5125,10 @@ LaunchpadProMK3.applySplitGradientToSpecificPads = function (deck, pads, gradSta
         }
       } catch (e) {}
       rgb = LaunchpadProMK3.darkenRGBColour(rgb, dimRatio);
+    }
+    // Apply extra dimming factor for loop pads on one-deck page
+    if (LaunchpadProMK3.currentPage === 1) {
+      rgb = LaunchpadProMK3.darkenRGBColour(rgb, LaunchpadProMK3.oneDeckLoopBeatjumpDimFactor);
     }
     LaunchpadProMK3.sendRGB(pad, rgb[0], rgb[1], rgb[2]);
   }
@@ -5169,7 +5545,7 @@ LaunchpadProMK3.undoLastHotcue = function () {
   // let colour // UNUSED VARIABLE
   // Clear hotcue
   // Common JS func to toggle a control on then off again
-  script.triggerControl(channel, control + "_clear", 64);
+  script.triggerControl(channel, control + "_clear", TIMING.TRIGGER_CONTROL_HOTCUE_UNDO);
   // Add undone hotcue to redo list, in case
   LaunchpadProMK3.redoLastDeletedHotcue.unshift(popped);
   LOG.debug("undoLastHotcue: ## LaunchpadProMK3.redoLastDeletedHotcue:  " + LaunchpadProMK3.redoLastDeletedHotcue);
@@ -5199,12 +5575,132 @@ LaunchpadProMK3.redoLastHotcue = function () {
   // const colour = unpopped[4]; // UNUSED VARIABLE
   LOG.debug("### redoLastHotcue:   cont; " + control + ",   chan; " + channel + ",   deck; " + deckNum + ",   pad;" + padAddress);
   // Activate the hotcue to undelete it
-  script.triggerControl(channel, control + "_activate", 64);
+  script.triggerControl(channel, control + "_activate", TIMING.TRIGGER_CONTROL_HOTCUE_UNDO);
   // Add redone hotcue back to undo stack again
   LaunchpadProMK3.lastHotcue.unshift([channel, control, padAddress, deckNum]);
   LOG.debug("## LaunchpadProMK3.lastHotcue:  " + LaunchpadProMK3.lastHotcue);
   LaunchpadProMK3.updateHotcuePage();
   LOG.debug("redoLastHotcue: leaving redoLastHotcue..", 1, 1, null, C.R)
+};
+
+
+// MARK: PLAYPOSITION UNDO/REDO SYSTEM
+
+/**
+ * record playposition to history when play state changes
+ * @param {number} deckNum - deck number (1-4)
+ * @returns {void}
+ */
+LaunchpadProMK3.recordPlayposition = function(deckNum) {
+  try {
+    const channel = `[Channel${deckNum}]`;
+    const position = engine.getValue(channel, "playposition");
+    const history = LaunchpadProMK3.playposHistory[deckNum];
+    const currentIndex = LaunchpadProMK3.playposHistoryIndex[deckNum];
+    
+    // don't record if position is the same as the last entry
+    if (history.length > 0 && Math.abs(history[history.length - 1] - position) < 0.001) {
+      return;
+    }
+    
+    // if we're not at the end of history (user did undo), truncate future entries
+    if (currentIndex < history.length - 1) {
+      history.splice(currentIndex + 1);
+    }
+    
+    // add new position
+    history.push(position);
+    
+    // keep max 16 entries
+    if (history.length > 16) {
+      history.shift();
+    }
+    
+    // update index to point to the latest entry
+    LaunchpadProMK3.playposHistoryIndex[deckNum] = history.length - 1;
+    
+    LOG.debug("recordPlayposition: deck " + deckNum + " position " + position.toFixed(3) + " (history: " + history.length + " entries)", C.Y);
+  } catch (e) {
+    DEBUG("recordPlayposition exception: " + e, C.R);
+  }
+};
+
+/**
+ * undo seek - go back to previous playposition
+ * @param {number} deckNum - deck number (1-4)
+ * @returns {void}
+ */
+LaunchpadProMK3.undoSeek = function(deckNum) {
+  try {
+    const channel = `[Channel${deckNum}]`;
+    const history = LaunchpadProMK3.playposHistory[deckNum];
+    let currentIndex = LaunchpadProMK3.playposHistoryIndex[deckNum];
+    
+    // if history is empty, record current position first
+    if (history.length === 0) {
+      LaunchpadProMK3.recordPlayposition(deckNum);
+      LOG.debug("undoSeek: initialized history for deck " + deckNum + ", need at least one more position", C.Y);
+      return;
+    }
+    
+    // if at the end of history, first record current position
+    if (currentIndex === history.length - 1) {
+      const currentPos = engine.getValue(channel, "playposition");
+      if (Math.abs(history[currentIndex] - currentPos) > 0.001) {
+        // current position has changed since last record, save it
+        history.push(currentPos);
+        if (history.length > 16) {
+          history.shift();
+          currentIndex--;
+        }
+        currentIndex = history.length - 1;
+      }
+    }
+    
+    // move back in history
+    if (currentIndex > 0) {
+      currentIndex--;
+      const targetPos = history[currentIndex];
+      engine.setValue(channel, "playposition", targetPos);
+      LaunchpadProMK3.playposHistoryIndex[deckNum] = currentIndex;
+      LOG.debug("undoSeek: deck " + deckNum + " -> position " + targetPos.toFixed(3) + " (index " + currentIndex + "/" + (history.length - 1) + ")", C.G);
+    } else {
+      LOG.debug("undoSeek: deck " + deckNum + " already at oldest position", C.Y);
+    }
+  } catch (e) {
+    DEBUG("undoSeek exception: " + e, C.R);
+  }
+};
+
+/**
+ * redo seek - go forward to next playposition
+ * @param {number} deckNum - deck number (1-4)
+ * @returns {void}
+ */
+LaunchpadProMK3.redoSeek = function(deckNum) {
+  try {
+    const channel = `[Channel${deckNum}]`;
+    const history = LaunchpadProMK3.playposHistory[deckNum];
+    let currentIndex = LaunchpadProMK3.playposHistoryIndex[deckNum];
+    
+    if (history.length === 0) {
+      LOG.debug("redoSeek: no history for deck " + deckNum, C.Y);
+      return;
+    }
+    
+    // move forward in history
+    if (currentIndex < history.length - 1) {
+      currentIndex++;
+      const targetPos = history[currentIndex];
+      engine.setValue(channel, "playposition", targetPos);
+      LaunchpadProMK3.playposHistoryIndex[deckNum] = currentIndex;
+      LOG.debug("redoSeek: deck " + deckNum + " -> position " + targetPos.toFixed(3) + " (index " + currentIndex + "/" + (history.length - 1) + ")", C.G);
+    } else {
+      LOG.debug("redoSeek: deck " + deckNum + " already at newest position", C.Y);
+    }
+  } catch (e) {
+    DEBUG("redoSeek exception: " + e, C.R);
+  }
 };
 
 
@@ -5244,7 +5740,7 @@ LaunchpadProMK3.clearAllHotcues = function (deckNum) {
       }
       
       // Clear the hotcue
-      script.triggerControl(channel, hotcueName + "_clear", 64);
+      script.triggerControl(channel, hotcueName + "_clear", TIMING.TRIGGER_CONTROL_HOTCUE_UNDO);
       
       // Add to cleared hotcues list for undo (in reverse order so undo works correctly)
       clearedHotcues.unshift([channel, hotcueName, padAddress, deckNum]);
@@ -5320,7 +5816,7 @@ function isCloseEnough(array, num, precision = 2) {
  * @param {number} value - MIDI value (0=ignore)
  * @returns {number|void} returns 0 if value is 0/undefined
  */
-LaunchpadProMK3.create4LeadupDropHotcues = function (deck, value) {
+LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
   LOG.debug(`create4LeadupDropHotcues: ## create hotcues  ${C.Y} -192 -128 -64 -32 -16 ${C.R}drop ${C.RE}on ${C.O}${deck}`, 2, 0, null, C.G);
   if (value === 0 || value === undefined) return 0;
   const group = `[Channel${deck}]`;
@@ -5369,6 +5865,7 @@ LaunchpadProMK3.create4LeadupDropHotcues = function (deck, value) {
     // Abort early if sequence was canceled before this step
     if (LaunchpadProMK3._hotcueSequenceTokens && LaunchpadProMK3._hotcueSequenceTokens[deck] !== token) {
       LOG.debug("create4LeadupDropHotcues: sequence canceled before step; abort", C.Y);
+      LaunchpadProMK3.updateHotcuePages(deck);
       return;
     }
     if (idx >= steps.length) {
@@ -5376,6 +5873,8 @@ LaunchpadProMK3.create4LeadupDropHotcues = function (deck, value) {
       try { engine.setValue(group, "playposition", originalPlayPosition); } catch (e) {}
       LaunchpadProMK3._hotcueSequenceTimers[deck] = null;
       if (LaunchpadProMK3._hotcueSequenceTokens) { LaunchpadProMK3._hotcueSequenceTokens[deck] = null; }
+      // Update hotcue display on current page
+      LaunchpadProMK3.updateHotcuePages(deck);
       return;
     }
 
@@ -5395,7 +5894,7 @@ LaunchpadProMK3.create4LeadupDropHotcues = function (deck, value) {
       LOG.debug(`create4LeadupDropHotcues: singleControl ${C.O}${singleControl}`, 1, 0, null, C.G);
       const trimmedControl = singleControl.trim();
       if (trimmedControl) {
-        try { script.triggerControl(group, trimmedControl, 50); } catch (e) { try { engine.setValue(group, trimmedControl, 1); } catch (e2) {} }
+        try { script.triggerControl(group, trimmedControl, TIMING.TRIGGER_CONTROL_STANDARD); } catch (e) { try { engine.setValue(group, trimmedControl, 1); } catch (e2) {} }
         LOG.debug(`create4LeadupDropHotcues: ${C.O}${trimmedControl}${C.RE}`, 1, 0, null, C.G);
       }
     }
@@ -5412,12 +5911,14 @@ LaunchpadProMK3.create4LeadupDropHotcues = function (deck, value) {
       if (LaunchpadProMK3._hotcueSequenceTokens && LaunchpadProMK3._hotcueSequenceTokens[deck] !== token) {
         LOG.debug("create4LeadupDropHotcues: timer fired after cancel; abort", C.Y);
         try { engine.setValue(group, "playposition", originalPlayPosition); } catch (e) {}
+        LaunchpadProMK3.updateHotcuePages(deck);
         return;
       }
 
       // Validate deck is still loaded
       if (engine.getValue(group, "track_loaded") !== 1) {
         LOG.debug("create4LeadupDropHotcues: deck unloaded mid-sequence; aborting", C.Y);
+        LaunchpadProMK3.updateHotcuePages(deck);
         return;
       }
 
@@ -5473,6 +5974,7 @@ LaunchpadProMK3.create4LeadupDropHotcues = function (deck, value) {
       if (LaunchpadProMK3._hotcueSequenceTokens && LaunchpadProMK3._hotcueSequenceTokens[deck] !== token) {
         LOG.debug("create4LeadupDropHotcues: canceled before next step; stop", C.Y);
         try { engine.setValue(group, "playposition", originalPlayPosition); } catch (e) {}
+        LaunchpadProMK3.updateHotcuePages(deck);
         return;
       }
       processStep();
@@ -5614,33 +6116,33 @@ LaunchpadProMK3.updateOneDeckPage = function () {
     const _loaded = engine.getValue(_ch, "track_loaded");
     const sideBaseRgb = (_loaded === 1) ? deckRgb : LaunchpadProMK3.darkenRGBColour(deckRgb, LaunchpadProMK3.oneDeckUnloadedDimscale);
     const decBaseGrad = rightDecPads.map(() => sideBaseRgb);
-    const decPressGrad = rightDecPads.map(() => LaunchpadProMK3.darkenRGBColour(sideBaseRgb, 0.75));
+    const decPressGrad = rightDecPads.map(() => LaunchpadProMK3.darkenRGBColour(sideBaseRgb, LaunchpadProMK3.buttonPressDimFactor));
     const incBaseGrad = rightIncPads.map(() => sideBaseRgb);
-    const incPressGrad = rightIncPads.map(() => LaunchpadProMK3.darkenRGBColour(sideBaseRgb, 0.75));
+    const incPressGrad = rightIncPads.map(() => LaunchpadProMK3.darkenRGBColour(sideBaseRgb, LaunchpadProMK3.buttonPressDimFactor));
     // Emphasize center-adjacent ops only when deck is loaded (keep uniform deck colour when unloaded)
     if (_loaded === 1) {
       // Decrease group (bottom): nearest center is index 0 -> Halve (vivid lime)
       if (rightDecPads.length >= 1) {
         decBaseGrad[0] = [96, 127, 12];
-        decPressGrad[0] = LaunchpadProMK3.darkenRGBColour(decBaseGrad[0], 0.75);
+        decPressGrad[0] = LaunchpadProMK3.darkenRGBColour(decBaseGrad[0], LaunchpadProMK3.buttonPressDimFactor);
       }
       // Increase group (top): nearest center is index 2 -> Double (vivid aqua)
       if (rightIncPads.length >= 3) {
         incBaseGrad[2] = [10, 127, 120];
-        incPressGrad[2] = LaunchpadProMK3.darkenRGBColour(incBaseGrad[2], 0.75);
+        incPressGrad[2] = LaunchpadProMK3.darkenRGBColour(incBaseGrad[2], LaunchpadProMK3.buttonPressDimFactor);
       }
     }
     // Wire dec (bottom): Halve, -4, -8 (top->bottom within bottom trio)
     for (let i = 0; i < rightDecPads.length; i++) {
       const pad = rightDecPads[i];
-      if (i === 0) wireRightPad(pad, decPressGrad[i], decBaseGrad[i], (group) => script.triggerControl(group, "loop_halve", 50));
+      if (i === 0) wireRightPad(pad, decPressGrad[i], decBaseGrad[i], (group) => script.triggerControl(group, "loop_halve", TIMING.TRIGGER_CONTROL_STANDARD));
       else if (i === 1) wireRightPad(pad, decPressGrad[i], decBaseGrad[i], (group) => adjustLoopSizeBy(group, -4));
       else wireRightPad(pad, decPressGrad[i], decBaseGrad[i], (group) => adjustLoopSizeBy(group, -8));
     }
     // Wire inc (top): +8, +4, Double (top->bottom within top trio)
     for (let i = 0; i < rightIncPads.length; i++) {
       const pad = rightIncPads[i];
-      if (i === 2) wireRightPad(pad, incPressGrad[i], incBaseGrad[i], (group) => script.triggerControl(group, "loop_double", 50));
+      if (i === 2) wireRightPad(pad, incPressGrad[i], incBaseGrad[i], (group) => script.triggerControl(group, "loop_double", TIMING.TRIGGER_CONTROL_STANDARD));
       else if (i === 1) wireRightPad(pad, incPressGrad[i], incBaseGrad[i], (group) => adjustLoopSizeBy(group, +4));
       else wireRightPad(pad, incPressGrad[i], incBaseGrad[i], (group) => adjustLoopSizeBy(group, +8));
     }
@@ -5649,9 +6151,9 @@ LaunchpadProMK3.updateOneDeckPage = function () {
     const fwdPads = leftLoopPads.slice(0, 3);
     const backPads = leftLoopPads.slice(3, 6);
     const backBaseGrad = backPads.map(() => sideBaseRgb);
-    const backPressGrad = backPads.map(rgb => LaunchpadProMK3.darkenRGBColour(sideBaseRgb, 0.75));
+    const backPressGrad = backPads.map(rgb => LaunchpadProMK3.darkenRGBColour(sideBaseRgb, LaunchpadProMK3.buttonPressDimFactor));
     const fwdBaseGrad = fwdPads.map(() => sideBaseRgb);
-    const fwdPressGrad = fwdPads.map(rgb => LaunchpadProMK3.darkenRGBColour(sideBaseRgb, 0.75));
+    const fwdPressGrad = fwdPads.map(rgb => LaunchpadProMK3.darkenRGBColour(sideBaseRgb, LaunchpadProMK3.buttonPressDimFactor));
     // Paint base
     for (let i = 0; i < backPads.length; i++) {
       const pad = backPads[i];
@@ -5677,7 +6179,7 @@ LaunchpadProMK3.updateOneDeckPage = function () {
     for (let i = 0; i < backPads.length; i++) {
       const pad = backPads[i];
       const baseC = backBaseGrad[i] || backBaseStart;
-      const pressC = backPressGrad[i] || LaunchpadProMK3.darkenRGBColour(baseC, 0.75);
+      const pressC = backPressGrad[i] || LaunchpadProMK3.darkenRGBColour(baseC, LaunchpadProMK3.buttonPressDimFactor);
       midi.makeInputHandler(0xB0, pad, (channel, control, value) => {
         if (LaunchpadProMK3.currentPage !== 1) return;
         const deckNow = LaunchpadProMK3.oneDeckCurrent || 1;
@@ -5696,7 +6198,7 @@ LaunchpadProMK3.updateOneDeckPage = function () {
     for (let i = 0; i < fwdPads.length; i++) {
       const pad = fwdPads[i];
       const baseC = fwdBaseGrad[i] || fwdBaseStart;
-      const pressC = fwdPressGrad[i] || LaunchpadProMK3.darkenRGBColour(baseC, 0.75);
+      const pressC = fwdPressGrad[i] || LaunchpadProMK3.darkenRGBColour(baseC, LaunchpadProMK3.buttonPressDimFactor);
       midi.makeInputHandler(0xB0, pad, (channel, control, value) => {
         if (LaunchpadProMK3.currentPage !== 1) return;
         const deckNow = LaunchpadProMK3.oneDeckCurrent || 1;
@@ -5728,10 +6230,10 @@ LaunchpadProMK3.updateOneDeckPage = function () {
         const markerSet = engine.getValue(selectedDeckGroup, `${controlBase}enabled`);
         if (markerSet === 1) {
           // marker is set - use full blue like trackWithIntroOutro
-          LaunchpadProMK3.sendRGB(pad, 0x00, 0x00, 0xFF);
+          LaunchpadProMK3.sendRGB(pad, COLORS.RGB.BLUE);
         } else {
           // no marker set - use black to indicate available
-          LaunchpadProMK3.sendRGB(pad, 0x00, 0x00, 0x00);
+          LaunchpadProMK3.sendRGB(pad, COLORS.RGB.BLACK);
         }
       } else {
         // track not loaded - use dimmed deck color
@@ -5742,6 +6244,14 @@ LaunchpadProMK3.updateOneDeckPage = function () {
     const wireMarkerPad = (pad, controlBase) => {
       if (pad === undefined) return;
       paintMarkerPad(pad, controlBase);
+      
+      // create engine connection to update LED when marker changes
+      engine.makeConnection(selectedDeckGroup, `${controlBase}enabled`, (value, group, control) => {
+        if (LaunchpadProMK3.currentPage === 1 && selectedDeck === (LaunchpadProMK3.oneDeckCurrent || 1)) {
+          paintMarkerPad(pad, controlBase);
+        }
+      });
+      
       midi.makeInputHandler(0xB0, pad, (channel, control, value) => {
         if (LaunchpadProMK3.currentPage !== 1) return;
         if (value !== 0) {
@@ -5750,8 +6260,7 @@ LaunchpadProMK3.updateOneDeckPage = function () {
           } else {
             engine.setValue(selectedDeckGroup, `${controlBase}activate`, 1);
           }
-          // repaint after action
-          paintMarkerPad(pad, controlBase);
+          // LED will update automatically via engine connection
         }
       });
     };
@@ -5925,9 +6434,9 @@ LaunchpadProMK3.updateLoopPagesActiveOverlay = function () {
 LaunchpadProMK3.setupOneDeckRow1DeckButtons = function(selectedDeck) {
   try {
     const row1 = LaunchpadProMK3.row1 || [0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C];
-    const orders = [1, 2, 3, 4]; // physical order mapping across pads 1-4
+    const orders = [1, 2, 3, 4]; // physical order mapping across pads 2-5
     for (let i = 0; i < 4; i++) {
-      const padAddress = row1[i];
+      const padAddress = row1[i + 1];
       if (padAddress === undefined || padAddress === null) continue;
       const deckStr = LaunchpadProMK3.getDeckFromOrder(orders[i]);
       const deck = parseInt(deckStr, 10);
@@ -5994,6 +6503,9 @@ LaunchpadProMK3.setupOneDeckBeatjumpLighting = function(selectedDeck) {
         } catch (e) {}
         toSend = LaunchpadProMK3.darkenRGBColour(toSend, dimRatio);
       }
+      
+      // Apply extra dimming factor for beatjump pads
+      toSend = LaunchpadProMK3.darkenRGBColour(toSend, LaunchpadProMK3.oneDeckLoopBeatjumpDimFactor);
       
       const [r, g, b] = toSend;
       LaunchpadProMK3.sendRGB(padAddress, r, g, b);
@@ -6309,7 +6821,7 @@ LaunchpadProMK3.setupScaledBeatConnections = function (deckNum) {
         const quantizedMainBeatDistance = LaunchpadProMK3.currentMainBeatCycle[deckNum] + (currentQuantizedStepValue / numMasterDivisions);
 
         const baseDeckRgbForAnim = LaunchpadProMK3.decks[deckNum].deckRgb; 
-        const backgroundPadRgb = LaunchpadProMK3.darkenRGBColour(baseDeckRgbForAnim, 0.7);
+        const backgroundPadRgb = LaunchpadProMK3.darkenRGBColour(baseDeckRgbForAnim, LaunchpadProMK3.bpmScaleBackgroundDimFactor);
         
         LaunchpadProMK3.bpmScaleColumns.forEach(column => {
           const scaleRgb = LaunchpadProMK3.hexToRGB(column.colour); 
@@ -6668,7 +7180,7 @@ LaunchpadProMK3.setupPage0SidepadFlashing = function (deckNum) {
         if (cueEnabled !== 1) return;
         if (value === 1) {
           // On beat: darken
-          let darkRgb = LaunchpadProMK3.darkenRGBColour(deckRgb, 0.30); // Subtle dim (15% dimming)
+          let darkRgb = LaunchpadProMK3.darkenRGBColour(deckRgb, LaunchpadProMK3.padFlashDimFactor);
           LaunchpadProMK3.sendRGB(padAddress, darkRgb[0], darkRgb[1], darkRgb[2]);
         } else {
           // Off beat: normal (blue for enabled, as in trackWithIntroOutro)
@@ -6835,12 +7347,12 @@ LaunchpadProMK3.performBeatjumpFlashing = function(deckNum) {
       // flash the pad (briefly darken it)
       // check if this is the 16-beat pad on a 16-beat boundary for darker flash
       let is16BeatPadOn16Beat = (beatAmount === 16) && (LaunchpadProMK3.decks[deckNum].beatjumpBeatCounter % 16 === 0);
-      let flashRatio = is16BeatPadOn16Beat ? 0.30 : 0.60; // much darker only for 16-beat pad on 16-beat markers
+      let flashRatio = is16BeatPadOn16Beat ? LaunchpadProMK3.padFlashDimFactor16Beat : LaunchpadProMK3.padFlashDimFactor;
       let flashColor = LaunchpadProMK3.darkenRGBColour(originalColor, flashRatio);
       LaunchpadProMK3.sendRGB(padAddress, flashColor[0], flashColor[1], flashColor[2]);
       
       // schedule restore to bright after brief flash
-      engine.beginTimer(50, function() {
+      engine.beginTimer(TIMING.LED_FLASH_RESTORE_DELAY, function() {
         LaunchpadProMK3.sendRGB(padAddress, originalColor[0], originalColor[1], originalColor[2]);
       }, true);
       
@@ -7078,12 +7590,12 @@ LaunchpadProMK3.performOneDeckLoopFlashing = function(deckNum) {
       // flash the pad (briefly darken it)
       // special handling for 16-beat pads on 16-beat boundaries (darker flash)
       let is16BeatPadOn16Beat = (beatAmount === 16) && (LaunchpadProMK3.decks[deckNum].loopBeatCounter % 16 === 0);
-      let flashRatio = is16BeatPadOn16Beat ? 0.30 : 0.60; // much darker only for 16-beat pad on 16-beat markers
+      let flashRatio = is16BeatPadOn16Beat ? LaunchpadProMK3.padFlashDimFactor16Beat : LaunchpadProMK3.padFlashDimFactor;
       let flashColor = LaunchpadProMK3.darkenRGBColour(originalColor, flashRatio);
       LaunchpadProMK3.sendRGB(padAddress, flashColor[0], flashColor[1], flashColor[2]);
       
       // schedule restore to bright after brief flash
-      engine.beginTimer(50, function() {
+      engine.beginTimer(TIMING.LED_FLASH_RESTORE_DELAY, function() {
         LaunchpadProMK3.sendRGB(padAddress, originalColor[0], originalColor[1], originalColor[2]);
       }, true);
       
@@ -7315,12 +7827,12 @@ LaunchpadProMK3.performLoopPagesFlashing = function(deckNum) {
       // flash the pad (briefly darken it)
       // special handling for 16-beat pads on 16-beat boundaries (darker flash)
       let is16BeatPadOn16Beat = (beatAmount === 16) && (LaunchpadProMK3.decks[deckNum].loopPagesBeatCounter % 16 === 0);
-      let flashRatio = is16BeatPadOn16Beat ? 0.30 : 0.60; // much darker only for 16-beat pad on 16-beat markers
+      let flashRatio = is16BeatPadOn16Beat ? LaunchpadProMK3.padFlashDimFactor16Beat : LaunchpadProMK3.padFlashDimFactor;
       let flashColor = LaunchpadProMK3.darkenRGBColour(originalColor, flashRatio);
       LaunchpadProMK3.sendRGB(padAddress, flashColor[0], flashColor[1], flashColor[2]);
       
       // schedule restore to bright after brief flash
-      engine.beginTimer(50, function() {
+      engine.beginTimer(TIMING.LED_FLASH_RESTORE_DELAY, function() {
         LaunchpadProMK3.sendRGB(padAddress, originalColor[0], originalColor[1], originalColor[2]);
       }, true);
       
@@ -7543,10 +8055,10 @@ LaunchpadProMK3.setupSelectedDeckHotcues = function(selectedDeck) {
       let padRgb;
       
       if (deckLoaded !== 1) {
-        // Track not loaded - on page 1 show bright deck colour (page-specific dimscale)
-        let dimRatio = LaunchpadProMK3.deckLoadedDimscale;
+        // Track not loaded - show dimmed deck colour (brighter on page 1)
+        let dimRatio = LaunchpadProMK3.deckUnloadedDimscale;
         if (LaunchpadProMK3.currentPage === 1 && selectedDeck === (LaunchpadProMK3.oneDeckCurrent || 1)) {
-          dimRatio = LaunchpadProMK3.oneDeckLoadedDimscale;
+          dimRatio = LaunchpadProMK3.oneDeckUnloadedDimscale;
         }
         padRgb = LaunchpadProMK3.darkenRGBColour(deckRgb, dimRatio);
       } else if (actualHotcueNum > 0 && actualHotcueNum <= LaunchpadProMK3.totalDeckHotcueButtons) {
