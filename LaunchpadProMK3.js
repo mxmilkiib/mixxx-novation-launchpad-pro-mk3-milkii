@@ -1,83 +1,85 @@
 /// Launchpad Pro MK3 MIDI mapping for Mixxx
-//// created by Milkii B, hi Mum!
+// created by Milkii B, hi mum!
 
-/// Features Available:
+// features available:
 // HOTCUE SYSTEM:
 // • 64 hotcue pads across 2-4 decks (color-coded by deck)
 // • 36 hotcues per deck (3 banks; banks 1–2: 1–32, bank 3: 33–36)
-// • Individual hotcue deletion (shift + pad)
-// • Mass hotcue deletion per deck (shift + creation buttons)
-// • Multi-hotcue creation (4 leadup + drop + 3 outro hotcues)
-// • Full undo/redo system for all hotcue operations
-// • Keep Playing Mode (hotcues don't stop playback on release)
-// • Hotcue sequence uses script.triggerControl for beatjumps and restores original play position
+// • individual hotcue deletion (Shift + pad)
+// • mass hotcue deletion per deck (Alt+Shift + deck button on row1)
+// • multi-hotcue creation (6 leadup + drop + 1 outro hotcues = 8 total)
+// • full undo/redo system for all hotcue operations
+// • keep playing mode (hotcues don't stop playback on release)
+// • hotcue sequence uses script.triggerControl for beatjumps and restores original play position
 //
 // PAGE SYSTEM (12 pages total, 10 currently active):
-// • Page 0: Hotcues; sidepads = intro/outro markers per deck (intro start/end, outro start/end)
-// • Page 1: One-deck mixed controls — rows 1–4 loops, rows 5–6 beatjump, rows 7–8 hotcues; sidepads: left column loop move, right column loop resize
-// • Page 2: Beatjump controls (1–128 beats, backward/forward) with tempo-synced flashing
-// • Page 3: BPM scaling & tempo correction with visual feedback
-// • Page 4: Forward loop controls (beatloop vs beatlooproll selectable)
-// • Page 5: Reverse loop controls (reverse roll/loop)
-// • Page 6: Loop move (move loop by 1–128 beats)
-// • Page 7: Loop resize (halve/double across columns)
-// • Page 8: Animation page 1 (alt + button 0)
-// • Page 9: Animation page 2 (alt + button 1)
-// • Page 10: Reserved for future use (alt + button 2)
-// • Page 11: Reserved for future use (alt + button 3)
+// • page 0: hotcues; sidepads = intro/outro markers per deck (intro start/end, outro start/end)
+// • page 1: one-deck mixed controls — rows 1–4 loops, rows 5–6 beatjump, rows 7–8 hotcues; sidepads: left column loop move, right column loop resize
+// • page 2: beatjump controls (1–128 beats, backward/forward) with tempo-synced flashing
+// • page 3: BPM scaling & tempo correction with visual feedback
+// • page 4: forward loop controls (beatloop vs beatlooproll selectable)
+// • page 5: reverse loop controls (reverse roll/loop)
+// • page 6: loop move (move loop by 1–128 beats)
+// • page 7: loop resize (halve/double across columns)
+// • page 8: animation page 1 (Alt + row2[1], the page 0↔1 button)
+// • page 9: animation page 2 (Alt + row2[2], the page 2↔3 button)
+// • page 10: reserved for future use (Alt + row2[3], the page 4↔5 button)
+// • page 11: reserved for future use (Alt + row2[4], the page 6↔7 button)
 //
 // CONTROL BUTTONS:
-// • Top left pad: row0 bank toggle (Bank A ↔ Bank B)
-// • Row0 - Bank A (default):
-//   - Pads 1–2: Brightness control (shift = cycle all hotcue banks)
-//   - Pads 3–4: Hotcue color switching
-//   - Pads 5–6: Loop mode switches (exit-on-release toggle; roll vs set)
-//   - Pad 8: Effects toggle / clear-all modifier
-// • Row0 - Bank B (deck controls for selected deck):
-//   - Pad 0: Play/pause
-//   - Pad 1: Cue
-//   - Pads 2–3: Library selection down/up
-//   - Pad 4: Load selected track
-//   - Pad 5: Eject
-// • Row1
-//   - Pad 1: Alt modifier (with Shift + deck pad: clear all hotcues; also access pages 8-11)
-//   - Pads 2–5: on page 0 deck select (no shift), shift = multi-hotcue create; on page 1 these select the deck being controlled
-//   - Pad 6: Redo hotcue
-//   - Pad 7: Slip toggle (global)
-//   - Pad 8: Split cue toggle
-// • Row2
-//   - Pad 1: Shift modifier
-//   - Pads 2–5: Page selection (toggle pages 0↔1, 2↔3, 4↔5, 6↔7; alt held = pages 8-11)
-//   - Pad 6: Undo hotcue
-//   - Pad 7: Keep playing mode
-//   - Pad 8: Split cue volume switch
-// • Sidepads
-//   - Page 0: Per-deck intro/outro markers (4 per deck: intro start/end, outro start/end)
-//   - Page 1: Left column = loop move; Right column = loop resize
+// • top left pad: row0 bank toggle (bank a ↔ bank b)
+// • row0 - bank a (default):
+//   - pads 0–1 (row0[0-1]): brightness control (Shift = cycle all hotcue banks)
+//   - pads 2–3 (row0[2-3]): hotcue color switching
+//   - pad 4 (row0[4]): selected deck swatch color
+//   - pads 5–6 (row0[5-6]): loop mode switches (exit-on-release toggle; roll vs set)
+//   - pad 7 (row0[7]): effects toggle / clear-all modifier
+// • row0 - bank b (deck controls for selected deck):
+//   - pad 0 (row0[0]): cue (momentary)
+//   - pad 1 (row0[1]): play/pause
+//   - pad 2 (row0[2]): beats translate half
+//   - pad 3 (row0[3]): undo seek
+//   - pad 4 (row0[4]): redo seek
+//   - pad 5 (row0[5]): load selected track
+//   - pads 6–7 (row0[6-7]): library selection up/down
+// • row1
+//   - pad 0 (row1[0]): Alt modifier (with Shift + deck pad: clear all hotcues; also access pages 8-11)
+//   - pads 1–4 (row1[1-4]): on page 0 deck select (no Shift), Shift = multi-hotcue create; on page 1 these select the deck being controlled
+//   - pad 5 (row1[5]): redo hotcue
+//   - pad 6 (row1[6]): slip toggle (global)
+//   - pad 7 (row1[7]): split cue toggle
+// • row2
+//   - pad 0 (row2[0]): Shift modifier
+//   - pads 1–4 (row2[1-4]): page selection (toggle pages 0↔1, 2↔3, 4↔5, 6↔7; Alt held = pages 8-11)
+//   - pad 5 (row2[5]): undo hotcue
+//   - pad 6 (row2[6]): keep playing mode
+//   - pad 7 (row2[7]): split cue volume switch
+// • sidepads
+//   - page 0: per-deck intro/outro markers (4 per deck: intro start/end, outro start/end)
+//   - page 1: left column = loop move; right column = loop resize
 //
 // VISUAL SYSTEM:
 // • RGB LED control with brightness scaling
-// • Deck color coding (blue, yellow, magenta, green)
-// • Beat-synchronized flashing for beatjump pads (pages 1 & 2)
-// • Gradient generation for visual organization
-// • Bank indicators and hotcue presence feedback
+// • deck color coding (blue, yellow, magenta, green)
+// • beat-synchronized flashing for beatjump pads (pages 1 & 2)
+// • gradient generation for visual organization
+// • bank indicators and hotcue presence feedback
 //
 // AUDIO ROUTING:
-// • Split cue system (independent headphone cueing)
-// • Deck selection and focus controls
-// • Intro/outro marker system on sidepads (4 markers per deck)
+// • split cue system (independent headphone cueing)
+// • deck selection and focus controls
+// • intro/outro marker system on sidepads (4 markers per deck)
 //
 // HARDWARE INTERFACE:
-// • 8x8 main grid (64 pads) + 16 sidepads + 24 control buttons
-// • Automatic mode switching (DAW → Programmer mode)
+// • 8x8 main grid (64 pads) + 16 sidepads + 25 control buttons (1 bank toggle + 8 row0 + 8 row1 + 8 row2)
+// • automatic mode switching (DAW → Programmer mode)
 // • SysEx messaging for RGB control
-// • Configurable deck order and colors
-
+// • configurable deck order and colors
+//
 // RUNTIME MANAGEMENT:
-// • Per-deck hotcue sequence timers with global cancel function
-// • Robust cleanup on page changes and shutdown (timers, engine connections, MIDI handlers)
-// • Beatjump and sidepad beat flashing connections are disconnected when not needed
-/// wip
+// • per-deck hotcue sequence timers with global cancel function
+// • robust cleanup on page changes and shutdown (timers, engine connections, MIDI handlers)
+// • beatjump and sidepad beat flashing connections are disconnected when not needed
 
 /// todo
 // verify no lingering timers/connections after page switches or shutdown; test hotcue sequence creation and undo/redo
@@ -93,7 +95,7 @@
 // a e s t h e t i c s and consistency
 // party
 // [done 2025-08-23] cancelAllHotcueSequenceTimers for hotcue sequences
-// [done 2025-08-23] Refactor create4LeadupDropHotcues to use script.triggerControl and restore position
+// [done 2025-08-23] Refactor createLeadupDropHotcues to use script.triggerControl and restore position
 // [done 2025-08-23] Cleanup selectPage + shutdown: timers, engine connections, MIDI handlers
 // [done] clear all hotcues functionality with undo support
 
@@ -155,7 +157,7 @@
  *     • undoLastHotcue(): undoes last hotcue action
  *     • redoLastHotcue(): redoes last hotcue action
  *     • clearAllHotcues(): clears all hotcues for deck
- *     • create4LeadupDropHotcues(): creates automatic drop cues
+ *     • createLeadupDropHotcues(): creates automatic drop cues (6 leadup + drop + 1 outro)
  *     • getDeckBank(): gets current hotcue bank for deck
  *     • hotcueNumForGridIndex(): maps grid position to hotcue number
  *     • hotcueNumForHotcueIndex(): maps hotcue index to number
@@ -313,17 +315,18 @@
 
 
 
-//// MARK: LaunchpadProMK3
-//// Main object to represent the controller
+
+
+// MARK: LAUNCHPADPROMK3
+// main object to represent the Launchpad Pro MK3 controller
 var LaunchpadProMK3 = {};
 
-
-// Init deck conf base object
+// init deck conf base object
 LaunchpadProMK3.deck = LaunchpadProMK3.deck || {};
 
 
 
-/// unified logging system
+// unified logging system
 // log levels: 0=OFF, 1=ERROR, 2=WARN, 3=INFO, 4=DEBUG, 5=TRACE
 LaunchpadProMK3.LOG_LEVEL = 4;  // default: DEBUG (to match old DEBUGstate=1 behavior)
 
@@ -346,19 +349,19 @@ LaunchpadProMK3.DEBUG_GRADIENTS = 0;
 LaunchpadProMK3.DEBUG_GRADIENTS_VERBOSE = 0;
 
 
-// Terminal colour codes for DEBUG message
+// terminal color codes for DEBUG messages
 const COLOURS = {
-  // Standard colours
+  // standard colours
   RED: "\x1b[31m",
   GREEN: "\x1b[32m",
   YELLOW: "\x1b[33m",
   BLUE: "\x1b[34m",
   MAGENTA: "\x1b[35m",
   CYAN: "\x1b[36m",
-  ORANGE: "\x1b[33m", // 208 = bright orange
+  ORANGE: "\x1b[33m",
   RESET: "\x1b[0m",
 
-  // Darker (standard low-brightness)
+  // darker (standard low-brightness)
   DARK_RED: "\x1b[38;5;88m",
   DARK_GREEN: "\x1b[38;5;22m",
   DARK_YELLOW: "\x1b[38;5;100m",
@@ -366,7 +369,7 @@ const COLOURS = {
   DARK_MAGENTA: "\x1b[38;5;90m",
   DARK_CYAN: "\x1b[38;5;30m",
 
-  // Pastels (24-bit truecolor)
+  // pastels (24-bit truecolor)
   PASTEL_RED: "\x1b[38;2;255;128;128m",
   PASTEL_ORANGE: "\x1b[38;2;255;178;102m",
   PASTEL_YELLOW: "\x1b[38;2;255;255;153m",
@@ -375,14 +378,14 @@ const COLOURS = {
   PASTEL_MAGENTA: "\x1b[38;2;255;153;255m",
   PASTEL_CYAN: "\x1b[38;2;153;255;255m",
 
-  // Greys
-  GREY: "\x1b[38;5;245m",       // Light-Mid Grey
-  DARK_GREY: "\x1b[38;5;240m",  // Darker Grey
-  LIGHT_GREY: "\x1b[38;5;250m"  // Very Light Grey
+  // greys
+  GREY: "\x1b[38;5;245m",
+  DARK_GREY: "\x1b[38;5;240m",
+  LIGHT_GREY: "\x1b[38;5;250m"
 };
 
 const C = {
-  // Standard
+  // standard
   R: COLOURS.RED,
   O: COLOURS.ORANGE,
   Y: COLOURS.YELLOW,
@@ -392,7 +395,7 @@ const C = {
   C: COLOURS.CYAN,
   RE: COLOURS.RESET,
 
-  // Dark
+  // dark
   DR: COLOURS.DARK_RED,
   DG: COLOURS.DARK_GREEN,
   DY: COLOURS.DARK_YELLOW,
@@ -400,7 +403,7 @@ const C = {
   DM: COLOURS.DARK_MAGENTA,
   DC: COLOURS.DARK_CYAN,
 
-  // Pastel
+  // pastel
   PR: COLOURS.PASTEL_RED,
   PO: COLOURS.PASTEL_ORANGE,
   PY: COLOURS.PASTEL_YELLOW,
@@ -409,32 +412,31 @@ const C = {
   PM: COLOURS.PASTEL_MAGENTA,
   PC: COLOURS.PASTEL_CYAN,
 
-  // Greys
+  // greys
   GR: COLOURS.GREY,
   DGY: COLOURS.DARK_GREY,
   LG: COLOURS.LIGHT_GREY,
 
-  // Misc
+  // misc
   P: COLOURS.PASTEL_MAGENTA
 };
 
 
 // MARK: MIDI AND HARDWARE CONSTANTS
 const MIDI = {
-  // MIDI CHANNELS AND STATUS BYTES
+  // MIDI channels and status bytes
   CHANNEL_0: 0xB0,
   NOTE_ON: 0x90,
   NOTE_OFF: 0x80,
   CONTROL_CHANGE: 0xB0,
   
-  // SYSEX VALUES
   SYSEX_START: 0xF0,
   SYSEX_END: 0xF7,
   NOVATION_MANUFACTURER_ID: [0x00, 0x20, 0x29],
   LAUNCHPAD_PRO_MK3_DEVICE_ID: 0x0E,
   PROGRAMMER_MODE: [0x0E, 0x01],
   
-  // COMMON MIDI VALUES
+  // common MIDI values
   VELOCITY_MAX: 127,
   VELOCITY_OFF: 0,
   
@@ -444,7 +446,7 @@ const MIDI = {
 };
 
 const COLORS = {
-  // RGB COMPONENT VALUES (0-127 range for MIDI)
+  // RGB component values (0-127 range for MIDI)
   RGB: {
     BLACK: [0, 0, 0],
     WHITE: [127, 127, 127],
@@ -531,7 +533,7 @@ const COLORS = {
     PAGE_BUTTON_BASE: [127, 110, 127]
   },
   
-  // HEX COLOR VALUES
+  // HEX color values
   HEX: {
     // deck colors for visual identification and LED lighting
     // physical order determines which 16-pad section of the grid each deck controls
@@ -555,7 +557,7 @@ const COLORS = {
 };
 
 const ADDRESSES = {
-  // MAIN 8x8 GRID ADDRESSES (64 pads)
+  // main 8x8 grid addresses (64 pads)
   // MIDI addresses arranged from top-left to bottom-right
   MAIN_GRID: [
     81, 82, 83, 84, 85, 86, 87, 88,  // row 1
@@ -568,8 +570,8 @@ const ADDRESSES = {
     11, 12, 13, 14, 15, 16, 17, 18   // row 8
   ],
   
-  // SIDE PADS (16 total)
-  // Left/right side pads arranged in 4 groups of 4 for the 4 decks
+  // side pads (16 total)
+  // left/right side pads arranged in 4 groups of 4 for the 4 decks
   SIDE_PADS: [
     80, 70, 89, 79,  // deck 1 group
     60, 50, 69, 59,  // deck 2 group
@@ -577,15 +579,15 @@ const ADDRESSES = {
     20, 10, 29, 19   // deck 4 group
   ],
   
-  // CONTROL BUTTON ROWS
+  // control button rows
   ROW_0: [0x5B, 0x5C, 0x5D, 0x5E, 0x5F, 0x60, 0x61, 0x62],  // row above main pads (8 buttons)
-  ROW_1: [0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C],  // rows below main pads (16 buttons total)
-  ROW_2: [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08],  // rows below main pads (16 buttons total)
+  ROW_1: [0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C],  // first row below main pads (8 buttons)
+  ROW_2: [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08],  // second row below main pads (8 buttons)
   
-  // SPECIAL CONTROLS
+  // special controls
   REVERSE_ROLL_MOMENTARY: 0x5A,  // row0 bank toggle (Bank A ↔ Bank B; top-left CC)
   
-  // HELPER VALUES
+  // helper values
   GRID_WIDTH: 8,
   GRID_HEIGHT: 8,
   TOTAL_MAIN_PADS: 64,
@@ -621,7 +623,7 @@ const PAGE_CONFIG = {
   ]
 };
 
-// mixxx control names - prevents typos, enables autocomplete
+// Mixxx control names - prevents typos, enables autocomplete
 const CONTROLS = {
   // deck state
   TRACK_LOADED: "track_loaded",
@@ -698,8 +700,10 @@ LaunchpadProMK3.appStartTimestamp = Date.now();
 // global state tracking for hotcue creation sequences
 LaunchpadProMK3.lastHotcueCreationTime = 0;
 
+
+
+// MARK: LOG() FUNCTIONS
 // improved logging system with levels
-// MARK: LOG() functions
 const LOG = {
   // internal helper with lazy evaluation and custom color support
   _log: function(level, levelName, defaultColour, message, linesbefore, linesafter, category, customColour) {
@@ -894,10 +898,12 @@ LaunchpadProMK3.init = function (id, debugging) {
 
 
 
+
+
 // MARK: BASE FUNCTIONS
 
 /**
- * set Launchpad Pro MK3 to Programmer Mode
+ * set launchpad pro mk3 to programmer mode
  * required for custom LED control via SysEx
  * @returns {void}
  */
@@ -924,9 +930,10 @@ LaunchpadProMK3.sendSysEx = function (data) {
 
 
 
+
+
 // MARK: SLEEP()
-// to add time between steps in multi hotcue function
-// blocking busy-wait; keep durations small and avoid in performance-critical paths.
+// blocking busy-wait for timing between hotcue sequence steps; keep durations small
 LaunchpadProMK3.sleep = function (time) {
   let then = Date.now();
   while (true) {
@@ -1302,6 +1309,8 @@ LaunchpadProMK3.oneDeckTogglePadColor = COLORS.RGB.ONE_DECK_TOGGLE; // turquoise
 LaunchpadProMK3.oneDeckRollPadColor = COLORS.RGB.ONE_DECK_ROLL;    // violet base
 
 
+
+
   // MARK: INITSTATE()
   // centralized state initialization - all state objects created once here
   // track active loop pad per deck for non-one-deck loop pages (4/5)
@@ -1669,10 +1678,12 @@ LaunchpadProMK3.setupRow0Pad4Handler = function () {
 };
 
 
+
+
 // MARK: ROW0 BANK B - DECK CONTROLS
 
 /**
- * update row0 display for Bank B (deck controls)
+ * update row0 display for bank b (deck controls)
  * pad 1: cue, pad 2: play/pause, pad 3: undo, pad 4: redo, pad 6: load, pad 7-8: library up/down
  * @returns {void}
  */
@@ -2827,6 +2838,7 @@ LaunchpadProMK3.toggleReverseRoll = function() {
   }
 };
 
+// MARK: Deck Object
 /**
  * Deck constructor - creates an individual deck object
  * each deck manages its own hotcues, sidepads, and visual feedback
@@ -3963,7 +3975,9 @@ LaunchpadProMK3.anim = {
 };
 
 
-// MARK: Page 8 - Animations
+
+
+// MARK: PAGE 8 - ANIMATIONS
 LaunchpadProMK3.page8Handler = function() {
     // Clear any existing handlers first
     LaunchpadProMK3.clearPageMidiHandlers();
@@ -3980,7 +3994,9 @@ LaunchpadProMK3.page8Handler = function() {
     LaunchpadProMK3.lightUpRow2();
 };
 
-// MARK: Page 9 - Animations (alt set)
+
+
+// MARK: PAGE 9 - ANIMATIONS (ALT SET)
 LaunchpadProMK3.page9Handler = function() {
     // Clear any existing handlers first
     LaunchpadProMK3.clearPageMidiHandlers();
@@ -4112,6 +4128,8 @@ LaunchpadProMK3.bindAnimationRow0Controls = function () {
 };
 
 
+
+
 // MARK: RESTOREROW0COLORS()
 // restore original row0 colors when leaving animation pages
 LaunchpadProMK3.restoreRow0Colors = function() {
@@ -4126,9 +4144,11 @@ LaunchpadProMK3.restoreRow0Colors = function() {
 };
 
 
+
+
 // MARK: PAINTANIMATIONROW0()
 // paint row0 with animation-specific colors
-// shiftMode: when true, shows shift function colors
+// shiftmode: when true, shows shift function colors
 LaunchpadProMK3.paintAnimationRow0 = function(shiftMode) {
   if (!LaunchpadProMK3.row0) return;
   const r0 = LaunchpadProMK3.row0;
@@ -4343,7 +4363,7 @@ LaunchpadProMK3.cancelHotcueSequenceTimer = function (deck) {
 // ============================================================================
 // MARK: UTILITY FUNCTIONS
 // ============================================================================
-// Core utility functions for RGB/LED control, color conversion, and helpers
+// core utility functions for rgb/led control, color conversion, and helpers
 
 /**
  * send RGB color to a single pad via SysEx
@@ -4579,6 +4599,8 @@ LaunchpadProMK3.dimForState = function(rgb, state) {
 // MARK: PAGE 0 FUNCTIONS (HOTCUES)
 // ============================================================================
 
+
+
 // MARK: P0 TRACKWITHINTROOUTRO()
 // toggle sidepad colour to blue or off based on intro/outro marker status
 // blue indicates marker is active, off indicates no marker
@@ -4647,9 +4669,11 @@ LaunchpadProMK3.updateHotcueBankLights = function () {
 // (removed) sendTopAndBottom(padAddress, ...) was unused and removed to reduce cruft.
 
 
+
+
 // MARK: SIDEPADDECKCOLOUR()
-// Set the color of all sidepads for a specific deck
-// Used for visual deck identification
+// set the color of all sidepads for a specific deck
+// used for visual deck identification
 LaunchpadProMK3.sidepadDeckColour = function (d) {
   LOG.debug("LaunchpadProMK3.sidepadDeckColour()", 2, 0, null, C.G)
   LOG.debug("sidepadDeckColour:   d " + C.O + d, C.RE);
@@ -4747,7 +4771,9 @@ LaunchpadProMK3.sidepadDeckColour = function (d) {
 // ============================================================================
 // MARK: COLOR AND GRADIENT FUNCTIONS
 // ============================================================================
-// Complex gradient generation, HSL conversion, and visual effects
+// complex gradient generation, hsl conversion, and visual effects
+
+
 
 // MARK: GRADIENTSETUP()
 // apply split gradients to deck pads for visual organization
@@ -5032,10 +5058,12 @@ LaunchpadProMK3.buildHueRotatedLightnessGradient = function (baseRgb, steps, hue
 };
 
 
+
+
 // MARK: GETMAINGRIDPADADDRESSESFORROWS()
 // returns a flat array of pad addresses for the given grid row indices.
-// Accepts 1-based rows (1..8) or 0-based (0..7). Preserves left→right order per row.
-// Used for applying visual effects to specific row groups
+// accepts 1-based rows (1..8) or 0-based (0..7). preserves left→right order per row.
+// used for applying visual effects to specific row groups
 LaunchpadProMK3.getMainGridPadAddressesForRows = function (rowIndices) {
   const rows = Array.isArray(rowIndices) ? rowIndices : [rowIndices];
   const pads = [];
@@ -5063,9 +5091,11 @@ LaunchpadProMK3.getMainGridPadAddressesForRows = function (rowIndices) {
 };
 
 
+
+
 // MARK: APPLYLINEARGRADIENTTOSPECIFICPADS()
 // apply a single linear gradient across an explicit pad list (8/16/32 pads).
-// Used for creating smooth color transitions across specific pad groups
+// used for creating smooth color transitions across specific pad groups
 LaunchpadProMK3.applyLinearGradientToSpecificPads = function (deck, pads, startRgb, endRgb) {
   if (!pads || pads.length === 0) { return; }
   const channel = `[Channel${deck}]`;
@@ -5094,10 +5124,12 @@ LaunchpadProMK3.applyLinearGradientToSpecificPads = function (deck, pads, startR
 };
 
 
+
+
 // MARK: APPLYSPLITGRADIENTTOSPECIFICPADS()
-// split the pad list into two equal halves and apply A and B gradients respectively.
-// Ideal for 16 pads over two rows, or 32 pads over four rows.
-// Creates visual separation between different control sections
+// split the pad list into two equal halves and apply a and b gradients respectively.
+// ideal for 16 pads over two rows, or 32 pads over four rows.
+// creates visual separation between different control sections
 LaunchpadProMK3.applySplitGradientToSpecificPads = function (deck, pads, gradStartA, gradEndA, gradStartB, gradEndB) {
   if (!pads || pads.length === 0) { return; }
   const half = Math.floor(pads.length / 2);
@@ -5136,7 +5168,8 @@ LaunchpadProMK3.applySplitGradientToSpecificPads = function (deck, pads, gradSta
 // ============================================================================
 // MARK: LED CLEARING AND RESET FUNCTIONS
 // ============================================================================
-//// clearing and resetting main hotcues
+
+
 // MARK: CLEARMAIN()
 // turn off all main grid and sidepad LEDs for page changes
 LaunchpadProMK3.clearMain = function () {
@@ -5184,9 +5217,10 @@ LaunchpadProMK3.clearMain = function () {
 };
 
 
-// turn off ALL LEDs for page change or shutdown
+
+
 // MARK: CLEARALL()
-// comprehensive LED clearing for all pads on the controller
+// comprehensive led clearing for all pads on the controller
 LaunchpadProMK3.clearAll = function () {
   LOG.debug("/// clearing all pads", 2, 0, null, C.G);
   // compile and send a two part msg to turn all pads off
@@ -5266,7 +5300,8 @@ LaunchpadProMK3.shutdown = function () {
 
 
 
-// select deck and change LEDs
+
+
 // MARK: SELECTDECK()
 // LaunchpadProMK3.selectDeck = function (deckNum) {
 //   DEBUG("selectDeck: deckNum " + C.O + deckNum + C.RE, C.G, 2)
@@ -5374,6 +5409,8 @@ LOG.debug("########### selectPage before if: page " + C.O + page, C.R);
 
 
 // page 10 removed; no handler remains by design
+
+
 
 
 // MARK: P0 UPDATEHOTCUELIGHTS()
@@ -5553,6 +5590,8 @@ LaunchpadProMK3.undoLastHotcue = function () {
 };
 
 
+
+
 // MARK: P0 REDOLASTHOTCUE()
 // redo the last undone hotcue operation
 // restores hotcues that were previously undone
@@ -5579,6 +5618,8 @@ LaunchpadProMK3.redoLastHotcue = function () {
   LaunchpadProMK3.updateHotcuePage();
   LOG.debug("redoLastHotcue: leaving redoLastHotcue..", 1, 1, null, C.R)
 };
+
+
 
 
 // MARK: PLAYPOSITION UNDO/REDO SYSTEM
@@ -5760,8 +5801,9 @@ LaunchpadProMK3.clearAllHotcues = function (deckNum) {
 
 
 /**
- * leadup cue definitions for create4LeadupDropHotcues
+ * leadup cue definitions for createLeadupDropHotcues
  * defines the beat positions and colors for automatic hotcue sequence creation
+ * 8 hotcues: 6 leadup + drop + 1 outro
  */
 const leadupCues = {
   "1": { control: "beatjump_256_backward", colour: 0x006838, label: "-265" }, // -265, dark green
@@ -5807,21 +5849,22 @@ function isCloseEnough(array, num, precision = 2) {
   return array.some(n => Math.abs(n - num) < Math.pow(10, -precision));
 }
 /**
- * create 4 leadup + drop + 3 outro hotcues for DJ mixing
+ * create 6 leadup + drop + 1 outro hotcues for DJ mixing (8 total)
  * positions hotcues at specific beat intervals for smooth transitions
+ * sequence: -265, -192, -128, -64 (dark green), -32, -16 (orange), DROP (red), +128 (purple)
  * @param {number} deck - deck number (1-4)
  * @param {number} value - MIDI value (0=ignore)
  * @returns {number|void} returns 0 if value is 0/undefined
  */
 LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
-  LOG.debug(`create4LeadupDropHotcues: ## create hotcues  ${C.Y} -192 -128 -64 -32 -16 ${C.R}drop ${C.RE}on ${C.O}${deck}`, 2, 0, null, C.G);
+  LOG.debug(`createLeadupDropHotcues: ## create hotcues  ${C.Y} -192 -128 -64 -32 -16 ${C.R}drop ${C.RE}on ${C.O}${deck}`, 2, 0, null, C.G);
   if (value === 0 || value === undefined) return 0;
   const group = `[Channel${deck}]`;
   
   // Check if deck has a track loaded before continuing
   const trackLoaded = engine.getValue(group, "track_loaded");
   if (trackLoaded !== 1) {
-    LOG.debug(`create4LeadupDropHotcues: deck ${deck} has no track loaded (track_loaded: ${trackLoaded}), aborting`, C.R);
+    LOG.debug(`createLeadupDropHotcues: deck ${deck} has no track loaded (track_loaded: ${trackLoaded}), aborting`, C.R);
     return;
   }
   
@@ -5831,7 +5874,7 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
   const originalPlayPosition = engine.getValue(group, "playposition");
   // rate limit: ensure at least 1 second between sequence creations
   if (now < (LaunchpadProMK3.lastHotcueCreationTime + TIMING.HOTCUE_CREATION_THROTTLE)) {
-    LOG.warn("create4LeadupDropHotcues: rate limited (last: " + LaunchpadProMK3.lastHotcueCreationTime + ", now: " + now + ")", 0, 0, "hotcues");
+    LOG.warn("createLeadupDropHotcues: rate limited (last: " + LaunchpadProMK3.lastHotcueCreationTime + ", now: " + now + ")", 0, 0, "hotcues");
     return;
   }
   // record now as the new last time
@@ -5844,9 +5887,9 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
     hotcuePositions[h] = engine.getValue(group, "hotcue_" + (+h + 1) + "_position")
     //if (hotcuePositions[h]) hotcueRightmost = h;
   }
-  LOG.debug("create4LeadupDropHotcues: hotcuePositions  creation " + C.O + hotcuePositions);
+  LOG.debug("createLeadupDropHotcues: hotcuePositions  creation " + C.O + hotcuePositions);
   // for each of the controls in the object;
-  LOG.debug(() => "create4LeadupDropHotcues: leadupCues " + C.O + JSON.stringify(leadupCues), 0, 0, null);
+  LOG.debug(() => "createLeadupDropHotcues: leadupCues " + C.O + JSON.stringify(leadupCues), 0, 0, null);
   // Non-blocking sequence runner to avoid busy-wait sleeps
   const steps = Object.entries(leadupCues);
   let idx = 0;
@@ -5856,12 +5899,12 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
   // initialize per-deck cancellation token and store a local reference
   const token = {};
   LaunchpadProMK3._hotcueSequenceTokens[deck] = token;
-  LOG.debug("create4LeadupDropHotcues: token created for deck " + C.O + deck, C.G);
+  LOG.debug("createLeadupDropHotcues: token created for deck " + C.O + deck, C.G);
 
   const processStep = function () {
     // Abort early if sequence was canceled before this step
     if (LaunchpadProMK3._hotcueSequenceTokens && LaunchpadProMK3._hotcueSequenceTokens[deck] !== token) {
-      LOG.debug("create4LeadupDropHotcues: sequence canceled before step; abort", C.Y);
+      LOG.debug("createLeadupDropHotcues: sequence canceled before step; abort", C.Y);
       LaunchpadProMK3.updateHotcuePages(deck);
       return;
     }
@@ -5884,29 +5927,29 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
 
     // perform it - handle multiple controls separated by semicolon
     const controls = control.split(';');
-    LOG.debug(`create4LeadupDropHotcues: controls ${C.O}${controls}`, 1, 0, null, C.G);
+    LOG.debug(`createLeadupDropHotcues: controls ${C.O}${controls}`, 1, 0, null, C.G);
 
     // Trigger control(s) immediately via script.triggerControl for proper on/off pulsing
     for (const singleControl of controls) {
-      LOG.debug(`create4LeadupDropHotcues: singleControl ${C.O}${singleControl}`, 1, 0, null, C.G);
+      LOG.debug(`createLeadupDropHotcues: singleControl ${C.O}${singleControl}`, 1, 0, null, C.G);
       const trimmedControl = singleControl.trim();
       if (trimmedControl) {
         try { script.triggerControl(group, trimmedControl, TIMING.TRIGGER_CONTROL_STANDARD); } catch (e) { try { engine.setValue(group, trimmedControl, 1); } catch (e2) {} }
-        LOG.debug(`create4LeadupDropHotcues: ${C.O}${trimmedControl}${C.RE}`, 1, 0, null, C.G);
+        LOG.debug(`createLeadupDropHotcues: ${C.O}${trimmedControl}${C.RE}`, 1, 0, null, C.G);
       }
     }
 
     // after delay (gives mixxx control system time to process), read position and set hotcue
     let localTimerId = null;
-    LOG.debug("create4LeadupDropHotcues: scheduling timer; prev id " + C.O + (LaunchpadProMK3._hotcueSequenceTimers[deck] || "none") + C.RE + " deck " + C.O + deck, C.G);
+    LOG.debug("createLeadupDropHotcues: scheduling timer; prev id " + C.O + (LaunchpadProMK3._hotcueSequenceTimers[deck] || "none") + C.RE + " deck " + C.O + deck, C.G);
     localTimerId = engine.beginTimer(TIMING.HOTCUE_SEQUENCE_DELAY, function () {
-      LOG.debug("create4LeadupDropHotcues: timer fired id " + C.O + localTimerId + C.RE + " deck " + C.O + deck, C.G);
+      LOG.debug("createLeadupDropHotcues: timer fired id " + C.O + localTimerId + C.RE + " deck " + C.O + deck, C.G);
       // One-shot timer: just clear stored id
       LaunchpadProMK3._hotcueSequenceTimers[deck] = null;
 
       // Abort if sequence was canceled mid-tick
       if (LaunchpadProMK3._hotcueSequenceTokens && LaunchpadProMK3._hotcueSequenceTokens[deck] !== token) {
-        LOG.debug("create4LeadupDropHotcues: timer fired after cancel; abort", C.Y);
+        LOG.debug("createLeadupDropHotcues: timer fired after cancel; abort", C.Y);
         try { engine.setValue(group, "playposition", originalPlayPosition); } catch (e) {}
         LaunchpadProMK3.updateHotcuePages(deck);
         return;
@@ -5914,28 +5957,28 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
 
       // Validate deck is still loaded
       if (engine.getValue(group, "track_loaded") !== 1) {
-        LOG.debug("create4LeadupDropHotcues: deck unloaded mid-sequence; aborting", C.Y);
+        LOG.debug("createLeadupDropHotcues: deck unloaded mid-sequence; aborting", C.Y);
         LaunchpadProMK3.updateHotcuePages(deck);
         return;
       }
 
       // how far through the track is the playhead now, between 0 and 1
       const playPosition = engine.getValue(group, "playposition");
-      LOG.debug("create4LeadupDropHotcues: playPosition " + C.O + playPosition);
+      LOG.debug("createLeadupDropHotcues: playPosition " + C.O + playPosition);
       if (playPosition >= 0 && playPosition < 1) {
         // find the first unused hotcue
-        LOG.debug("create4LeadupDropHotcues: hotcuePositions mid " + C.O + hotcuePositions);
+        LOG.debug("createLeadupDropHotcues: hotcuePositions mid " + C.O + hotcuePositions);
         // how many samples into the track right now?
         const samplesNow = samplesTotal * playPosition;
-        LOG.debug("create4LeadupDropHotcues: samplesNow " + C.O + samplesNow);
+        LOG.debug("createLeadupDropHotcues: samplesNow " + C.O + samplesNow);
         // has this sample position got a hotcue already?
         if (!isCloseEnough(hotcuePositions, samplesNow, 3)) {
           const hotcueSpace = hotcuePositions.findIndex((hotcueSpaceFree) => hotcueSpaceFree === -1);
-          LOG.debug("create4LeadupDropHotcues: hotcueSpace " + C.O + hotcueSpace);
+          LOG.debug("createLeadupDropHotcues: hotcueSpace " + C.O + hotcueSpace);
           // if there is no hotcue space then give up
           if (hotcueSpace !== -1) {
             const hotcueSpaceTitle = "hotcue_" + (hotcueSpace + 1);
-            LOG.debug("create4LeadupDropHotcues: hotcueSpaceTitle " + C.O + hotcueSpaceTitle);
+            LOG.debug("createLeadupDropHotcues: hotcueSpaceTitle " + C.O + hotcueSpaceTitle);
             // create new hotcue
             engine.setValue(group, hotcueSpaceTitle + "_set", 1);
             // give that hotcue its colour
@@ -5947,29 +5990,29 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
               LaunchpadProMK3.setHotcueLabel(group, hotcueNum, leadupCues[leadupCueKey].label);
             }
             // what is its pad?
-            LOG.debug("create4LeadupDropHotcues: LaunchpadProMK3.decks[deck].deckMainSliceStartIndex " + C.O + LaunchpadProMK3.decks[deck].deckMainSliceStartIndex);
+            LOG.debug("createLeadupDropHotcues: LaunchpadProMK3.decks[deck].deckMainSliceStartIndex " + C.O + LaunchpadProMK3.decks[deck].deckMainSliceStartIndex);
             const pad = LaunchpadProMK3.decks[deck].deckMainSliceStartIndex + hotcueSpace;
-            LOG.debug("create4LeadupDropHotcues: pad " + C.O + pad);
+            LOG.debug("createLeadupDropHotcues: pad " + C.O + pad);
             // add to undo list
             LaunchpadProMK3.lastHotcue.unshift([group, hotcueSpaceTitle, pad, deck, colour]);
 
             // add to existing check
             hotcuePositions[hotcueSpace] = samplesNow;
-            LOG.debug("create4LeadupDropHotcues: hotcuePositions end " + C.O + hotcuePositions, 0, 1, null, C.R);
+            LOG.debug("createLeadupDropHotcues: hotcuePositions end " + C.O + hotcuePositions, 0, 1, null, C.R);
           } else {
-            LOG.debug("create4LeadupDropHotcues: no hotcue space", C.R);
+            LOG.debug("createLeadupDropHotcues: no hotcue space", C.R);
           }
         }
       } else {
         // out of bounds; skip
-        LOG.debug("create4LeadupDropHotcues: out-of-bounds playPosition; skipping", C.O);
+        LOG.debug("createLeadupDropHotcues: out-of-bounds playPosition; skipping", C.O);
       }
 
       // Next step
       idx += 1;
       // Check cancellation before proceeding to next step
       if (LaunchpadProMK3._hotcueSequenceTokens && LaunchpadProMK3._hotcueSequenceTokens[deck] !== token) {
-        LOG.debug("create4LeadupDropHotcues: canceled before next step; stop", C.Y);
+        LOG.debug("createLeadupDropHotcues: canceled before next step; stop", C.Y);
         try { engine.setValue(group, "playposition", originalPlayPosition); } catch (e) {}
         LaunchpadProMK3.updateHotcuePages(deck);
         return;
@@ -5977,7 +6020,7 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
       processStep();
     }, true);
     LaunchpadProMK3._hotcueSequenceTimers[deck] = localTimerId;
-    LOG.debug("create4LeadupDropHotcues: scheduled id " + C.O + localTimerId + C.RE + " deck " + C.O + deck, C.G);
+    LOG.debug("createLeadupDropHotcues: scheduled id " + C.O + localTimerId + C.RE + " deck " + C.O + deck, C.G);
   };
 
   processStep();
@@ -5985,8 +6028,10 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
   //for (let X = hotcueRightmost; X <= 19; X++) {
   //  LaunchpadProMK3.sleep(25);
 
-  LOG.debug("create4LeadupDropHotcues: # end multi hotcue creation", 0, 2, null, C.R);
+  LOG.debug("createLeadupDropHotcues: # end multi hotcue creation", 0, 2, null, C.R);
 };
+
+
 
 
 // ============================================================================
@@ -6560,10 +6605,14 @@ LaunchpadProMK3.beatjumpControls = [
   "beatjump_2_forward",
   "beatjump_1_forward",
 
+
+
 // ============================================================================
 // MARK: PAGE 2-3 FUNCTIONS (BEATJUMP & BPM SCALE)
 // ============================================================================
 ];
+
+
 
 
 
@@ -6617,6 +6666,8 @@ LaunchpadProMK3.updateBeatjumpPage = function () {
 /// third page (2)
 
 
+
+
 // MARK: P2 BPMRESETTODECK()
 // change all main pads to deck colours
 LaunchpadProMK3.bpmResetToDeck = function (deckNum) {
@@ -6642,8 +6693,10 @@ LaunchpadProMK3.bpmResetToDeck = function (deckNum) {
 }
 // }
 
-// change all main pads to bpm scale column colours
+
+
 // MARK: P2 BPMRESETTOBPM()
+// change all main pads to bpm scale column colours
 // LaunchpadProMK3.bpmResetToBpm = function (deckNum) {
 //   if (deckNum) {
 //     DEBUG("bpmResetToBpm: resetting main pads of deck " + C.R + deckNum + C.G + " to bpm scale column colour", C.G, 1);
@@ -6707,6 +6760,8 @@ LaunchpadProMK3.bpmResetToBpm = function (deckNum) {
 
 
 
+
+
 // MARK: P3 UPDATEBPMSCALEPAGE()
 // function to update bpm scale page
 LaunchpadProMK3.updateBpmScalePage = function () {
@@ -6762,6 +6817,8 @@ LaunchpadProMK3.updateBpmScalePage = function () {
 LOG.debug("updateBpmScalePage: ## end of bpm scaling loop", C.R);
 
 
+
+
 // MARK: ISSCALEDBEATACTIVE()
 LaunchpadProMK3.isScaledBeatActive = function (deck, speedup) {
   // Get the current beat distance
@@ -6772,6 +6829,8 @@ LaunchpadProMK3.isScaledBeatActive = function (deck, speedup) {
   // beat_active is essentially equivalent to distance <= 0.2 || distance >= 0.8
   return scaledDistance <= 0.2 || scaledDistance >= 0.8;
 }
+
+
 
 
 // MARK: SETUPSCALEDBEATCONNECTIONS()
