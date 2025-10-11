@@ -502,6 +502,9 @@ const COLORS = {
     BANK_B_PLAY: [0, 127, 0],
     BANK_B_PLAY_DIM: [10, 30, 10],
     BANK_B_CUE: [127, 127, 0],
+    BANK_B_BEATS_TRANSLATE: [80, 16, 24],
+    BANK_B_UNDO: [90, 0, 127],
+    BANK_B_REDO: [127, 64, 0],
     BANK_B_LIBRARY: [20, 60, 127],
     BANK_B_LOAD: [0, 127, 127],
     BANK_B_EJECT: [127, 20, 0],
@@ -1670,7 +1673,7 @@ LaunchpadProMK3.setupRow0Pad4Handler = function () {
 
 /**
  * update row0 display for Bank B (deck controls)
- * pad 1: cue, pad 2: play/pause, pad 3: eject, pad 4: beats translate half, pad 5: undo/redo seek, pad 6: load, pad 7-8: library down/up
+ * pad 1: cue, pad 2: play/pause, pad 3: undo, pad 4: redo, pad 6: load, pad 7-8: library up/down
  * @returns {void}
  */
 LaunchpadProMK3.updateRow0BankB = function () {
@@ -1686,22 +1689,22 @@ LaunchpadProMK3.updateRow0BankB = function () {
     const playing = engine.getValue(channel, "play");
     LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[1], playing ? COLORS.RGB.BANK_B_PLAY : COLORS.RGB.BANK_B_PLAY_DIM);
     
-    // pad 2: eject (red)
-    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[2], COLORS.RGB.BANK_B_EJECT);
+    // pad 2: beats translate half (wine red)
+    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[2], COLORS.RGB.BANK_B_BEATS_TRANSLATE);
     
-    // pad 3: beats translate half (orange)
-    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[3], [127, 64, 0]);
+    // pad 3: undo (purple)
+    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[3], COLORS.RGB.BANK_B_UNDO);
     
-    // pad 4: undo/redo seek (purple)
-    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[4], [90, 0, 127]);
+    // pad 4: redo (orange)
+    LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[4], COLORS.RGB.BANK_B_REDO);
     
     // pad 5: load selected track (cyan)
     LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[5], COLORS.RGB.BANK_B_LOAD);
     
-    // pad 6: library track down (blue)
+    // pad 6: library track up (blue)
     LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[6], COLORS.RGB.BANK_B_LIBRARY);
     
-    // pad 7: library track up (blue)
+    // pad 7: library track down (blue)
     LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[7], COLORS.RGB.BANK_B_LIBRARY);
     
     LOG.debug("updateRow0BankB: updated Bank B display for deck " + selectedDeck, C.M);
@@ -1797,41 +1800,35 @@ LaunchpadProMK3.handleRow0BankB = function(padIndex, value) {
         engine.setValue(deckChannel, "play", currentPlay ? 0 : 1);
         LOG.debug("Row0 Bank B: toggled play/pause for deck " + selectedDeck, C.G);
         break;
-      case 2: // eject
-        if (value === 0) return;
-        engine.setValue(deckChannel, "eject", 1);
-        LOG.debug("Row0 Bank B: eject deck " + selectedDeck, C.G);
-        break;
-      case 3: // beats translate half
+      case 2: // beats translate half
         if (value === 0) return;
         engine.setValue(deckChannel, "beats_translate_half", 1);
         LOG.debug("Row0 Bank B: beats translate half for deck " + selectedDeck, C.G);
         break;
-      case 4: // undo/redo seek
+      case 3: // undo
         if (value === 0) return;
-        if (LaunchpadProMK3.shiftHeld) {
-          LaunchpadProMK3.redoSeek(selectedDeck);
-        } else {
-          LaunchpadProMK3.undoSeek(selectedDeck);
-        }
+        LaunchpadProMK3.undoSeek(selectedDeck);
+        break;
+      case 4: // redo
+        if (value === 0) return;
+        LaunchpadProMK3.redoSeek(selectedDeck);
         break;
       case 5: // load selected track
         if (value === 0) return;
         engine.setValue(deckChannel, "LoadSelectedTrack", 1);
         LOG.debug("Row0 Bank B: load selected track to deck " + selectedDeck, C.G);
         break;
-      case 6: // library track down
-        if (value === 0) return;
-        engine.setValue("[Playlist]", "SelectTrackKnob", 1);
-        LOG.debug("Row0 Bank B: library track down", C.G);
-        break;
-      case 7: // library track up
+      case 6: // library track up
         if (value === 0) return;
         engine.setValue("[Playlist]", "SelectTrackKnob", -1);
         LOG.debug("Row0 Bank B: library track up", C.G);
         break;
+      case 7: // library track down
+        if (value === 0) return;
+        engine.setValue("[Playlist]", "SelectTrackKnob", 1);
+        LOG.debug("Row0 Bank B: library track down", C.G);
+        break;
       default:
-        // pads 3-4 unused in Bank B
         break;
     }
   } catch (e) { DEBUG("handleRow0BankB exception: " + e, C.R); }
