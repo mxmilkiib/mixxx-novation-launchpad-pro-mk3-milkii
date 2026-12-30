@@ -2861,7 +2861,11 @@ LaunchpadProMK3.initMidiHandlers = function () {
     // initial LED (Bank B by default)
     LaunchpadProMK3.updateRow0BankToggleLED();
   })();
-  
+
+  // stable one-deck sidepad handlers (loop move/resize/markers) - registered once,
+  // they self-dispatch on currentPage and resolve the deck dynamically at press time
+  LaunchpadProMK3.setupOneDeckSidepadHandlers();
+
 };
 
 /**
@@ -3409,6 +3413,15 @@ LaunchpadProMK3.Deck = function (deckNum) {
       LOG.debug(">> makeConnection " + C.O + sidepadControlName + C.RE + "activate enabled on deck " + C.O + deckNum + C.RE + " padAddress " + C.O + padAddress, C.G);
       if (LaunchpadProMK3.currentPage === 0) {
         LaunchpadProMK3.trackWithIntroOutro(value, deckNum, padAddress);
+      }
+      // on the one-deck page, repaint the marker sidepad when the selected deck's marker changes
+      if (LaunchpadProMK3.currentPage === 1 && deckNum === (LaunchpadProMK3.oneDeckCurrent || 1) && LaunchpadProMK3.oneDeckSidepadMap) {
+        Object.keys(LaunchpadProMK3.oneDeckSidepadMap).forEach((padStr) => {
+          const action = LaunchpadProMK3.oneDeckSidepadMap[padStr];
+          if (action.type === "marker" && action.control === sidepadControlName) {
+            LaunchpadProMK3.paintOneDeckSidepad(parseInt(padStr, 10));
+          }
+        });
       }
     }); //end makeConnection
   }; //end sidepad init loop
@@ -6260,6 +6273,159 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
 // MARK: PAGE 1 FUNCTIONS (ONE-DECK MODE)
 // ============================================================================
 
+
+// MARK -- one-deck sidepad dispatch
+
+/**
+ * build static map of sidepad address to one-deck action descriptor
+ * layout is fixed by hardware column position, so this never changes at runtime:
+ *   left column top 6: loop move (fwd 8/4/1x, back 1/4/8x), bottom 2: intro markers
+ *   right column top 6: loop resize (+8/+4/double, halve/-4/-8), bottom 2: outro markers
+ * @returns {object} map of padAddress to action descriptor
+ */
+LaunchpadProMK3.buildOneDeckSidepadMap = function () {
+  const allSidepads = LaunchpadProMK3.sidepads || [];
+  const leftSidepads = allSidepads.filter(addr => addr !== null && addr !== undefined && (addr % 10 === 0));
+  const rightSidepads = allSidepads.filter(addr => addr !== null && addr !== undefined && (addr % 10 === 9));
+  const map = {};
+  const fwdMultipliers = [8, 4, 1];
+  const backMultipliers = [1, 4, 8];
+  // left column: first 6 are loop move, last 2 are intro markers
+  leftSidepads.forEach((pad, idx) => {
+    if (idx < 3) { map[pad] = { type: "loopmove", mult: fwdMultipliers[idx] }; }
+    else if (idx < 6) { map[pad] = { type: "loopmove", mult: -backMultipliers[idx - 3] }; }
+    else if (idx === 6) { map[pad] = { type: "marker", control: "intro_start_" }; }
+    else if (idx === 7) { map[pad] = { type: "marker", control: "intro_end_" }; }
+  });
+  // right column: first 6 are loop resize, last 2 are outro markers
+  const resizeOps = [
+    { type: "resizeadd", amount: 8 },
+    { type: "resizeadd", amount: 4 },
+    { type: "resizemul", factor: 2 },
+    { type: "resizemul", factor: 0.5 },
+    { type: "resizeadd", amount: -4 },
+    { type: "resizeadd", amount: -8 }
+  ];
+  rightSidepads.forEach((pad, idx) => {
+    if (idx < 6) { map[pad] = resizeOps[idx]; }
+    else if (idx === 6) { map[pad] = { type: "marker", control: "outro_start_" }; }
+    else if (idx === 7) { map[pad] = { type: "marker", control: "outro_end_" }; }
+  });
+  return map;
+};
+
+/**
+ * compute base (unpressed) color for a one-deck sidepad given current state
+ * mirrors the painting logic so press/release feedback matches repaints
+ * @param {number} pad - sidepad address
+ * @returns {number[]} RGB array
+ */
+LaunchpadProMK3.getOneDeckSidepadBaseColor = function (pad) {
+  const map = LaunchpadProMK3.oneDeckSidepadMap || {};
+  const action = map[pad];
+  const selectedDeck = LaunchpadProMK3.oneDeckCurrent || 1;
+  const targetDeck = LaunchpadProMK3.decks[selectedDeck] || LaunchpadProMK3.decks[1];
+  const deckColour = (targetDeck && targetDeck.deckColour) || 0xFFFFFF;
+  const deckRgb = LaunchpadProMK3.hexToRGB(deckColour);
+  const group = `[Channel${selectedDeck}]`;
+  const loaded = engine.getValue(group, "track_loaded");
+  if (action && action.type === "marker") {
+    if (loaded === 1) {
+      return (engine.getValue(group, `${action.control}enabled`) === 1) ? COLORS.RGB.BLUE.slice() : COLORS.RGB.BLACK.slice();
+    }
+    return LaunchpadProMK3.darkenRGBColour(deckRgb, LaunchpadProMK3.oneDeckUnloadedDimscale);
+  }
+  const base = (loaded === 1) ? deckRgb.slice() : LaunchpadProMK3.darkenRGBColour(deckRgb, LaunchpadProMK3.oneDeckUnloadedDimscale);
+  // center-adjacent emphasis: halve (right idx 3) lime, double (right idx 2) aqua, only when loaded
+  if (loaded === 1 && action) {
+    if (action.type === "resizemul" && action.factor === 0.5) { return [96, 127, 12]; }
+    if (action.type === "resizemul" && action.factor === 2) { return [10, 127, 120]; }
+  }
+  return base;
+};
+
+/**
+ * repaint a single one-deck sidepad to its base color
+ * @param {number} pad - sidepad address
+ * @returns {void}
+ */
+LaunchpadProMK3.paintOneDeckSidepad = function (pad) {
+  const c = LaunchpadProMK3.getOneDeckSidepadBaseColor(pad);
+  LaunchpadProMK3.sendRGB(pad, c[0], c[1], c[2]);
+};
+
+/**
+ * repaint all one-deck sidepads (loop move/resize + markers)
+ * pure output - registers nothing
+ * @returns {void}
+ */
+LaunchpadProMK3.paintOneDeckSidepads = function () {
+  const map = LaunchpadProMK3.oneDeckSidepadMap || {};
+  Object.keys(map).forEach((padStr) => {
+    LaunchpadProMK3.paintOneDeckSidepad(parseInt(padStr, 10));
+  });
+};
+
+/**
+ * execute a one-deck sidepad action against a deck group
+ * @param {object} action - descriptor from buildOneDeckSidepadMap
+ * @param {string} group - channel group e.g. "[Channel1]"
+ * @returns {void}
+ */
+LaunchpadProMK3.performOneDeckSidepadAction = function (action, group) {
+  if (action.type === "loopmove") {
+    const sz = engine.getValue(group, "beatloop_size");
+    const len = Math.max(0.03125, sz || 0);
+    engine.setValue(group, "loop_move", action.mult * len);
+  } else if (action.type === "resizeadd") {
+    const current = engine.getValue(group, "beatloop_size");
+    engine.setValue(group, "beatloop_size", Math.max(0.03125, Math.min(512, current + action.amount)));
+  } else if (action.type === "resizemul") {
+    if (action.factor === 2) { script.triggerControl(group, "loop_double", TIMING.TRIGGER_CONTROL_STANDARD); }
+    else if (action.factor === 0.5) { script.triggerControl(group, "loop_halve", TIMING.TRIGGER_CONTROL_STANDARD); }
+  } else if (action.type === "marker") {
+    if (LaunchpadProMK3.shiftHeld) {
+      engine.setValue(group, `${action.control}clear`, 1);
+    } else {
+      engine.setValue(group, `${action.control}activate`, 1);
+    }
+  }
+};
+
+/**
+ * register stable one-time input handlers for one-deck sidepads
+ * MARK: setupOneDeckSidepadHandlers()
+ * handlers self-dispatch on currentPage and resolve the deck dynamically at press
+ * time, so they never need rebinding - painting happens in paintOneDeckSidepads
+ * @returns {void}
+ */
+LaunchpadProMK3.setupOneDeckSidepadHandlers = function () {
+  if (LaunchpadProMK3._oneDeckSidepadHandlersAttached) { return; }
+  LaunchpadProMK3.oneDeckSidepadMap = LaunchpadProMK3.buildOneDeckSidepadMap();
+  Object.keys(LaunchpadProMK3.oneDeckSidepadMap).forEach((padStr) => {
+    const pad = parseInt(padStr, 10);
+    const action = LaunchpadProMK3.oneDeckSidepadMap[pad];
+    midi.makeInputHandler(0xB0, pad, (channel, control, value) => {
+      if (LaunchpadProMK3.currentPage !== 1) { return; }
+      const deckNow = LaunchpadProMK3.oneDeckCurrent || 1;
+      const group = (LaunchpadProMK3.decks[deckNow] && LaunchpadProMK3.decks[deckNow].currentDeck) ? LaunchpadProMK3.decks[deckNow].currentDeck : (`[Channel${deckNow}]`);
+      if (value !== 0) {
+        try { LaunchpadProMK3.performOneDeckSidepadAction(action, group); } catch (e) { DEBUG("one-deck sidepad action exception: " + e, C.R); }
+        if (action.type !== "marker") {
+          const base = LaunchpadProMK3.getOneDeckSidepadBaseColor(pad);
+          const press = LaunchpadProMK3.darkenRGBColour(base, LaunchpadProMK3.buttonPressDimFactor);
+          LaunchpadProMK3.sendRGB(pad, press[0], press[1], press[2]);
+        }
+      } else if (action.type !== "marker") {
+        LaunchpadProMK3.paintOneDeckSidepad(pad);
+      }
+    });
+  });
+  LaunchpadProMK3._oneDeckSidepadHandlersAttached = true;
+  LOG.debug("setupOneDeckSidepadHandlers: stable handlers attached for " + Object.keys(LaunchpadProMK3.oneDeckSidepadMap).length + " sidepads", C.G);
+};
+
+
 /**
  * update page 1: one-deck mode
  * MARK: p1 updateOneDeckPage()
@@ -6320,218 +6486,38 @@ LaunchpadProMK3.updateOneDeckPage = function () {
     // rows 7-8: hotcues (16 pads)
     LaunchpadProMK3.setupSelectedDeckHotcues(selectedDeck);
     
-    // Clear existing sidepad handlers first to prevent conflicts
-    const emptyHandler = function () { /* no-op */ };
-    const sidepads = LaunchpadProMK3.sidepads || [];
-    for (let i = 0; i < sidepads.length; i++) {
-      const sidepadAddress = sidepads[i];
-      if (sidepadAddress) {
-        midi.makeInputHandler(MIDI.NOTE_ON, sidepadAddress, emptyHandler);
-        midi.makeInputHandler(MIDI.CONTROL_CHANGE, sidepadAddress, emptyHandler);
-      }
-    }
-    
-    // Setup side buttons for One-Deck page
-    // RIGHT column sidepads: loop resize controls (top 3 dec incl halve, next 3 inc incl double)
-    // LEFT column sidepads: loop move controls for selected deck (top 3 back, next 3 fwd)
-    // Bottom 2 pads on each side show intro/outro markers in blue adjacent to hotcue rows
-    const allSidepads = LaunchpadProMK3.sidepads || [];
-    const leftSidepads = allSidepads.filter(addr => addr !== null && addr !== undefined && (addr % 10 === 0));
-    const rightSidepads = allSidepads.filter(addr => addr !== null && addr !== undefined && (addr % 10 === 9));
+    // ========================================================================
+    // ONE-DECK PAGE SIDEPAD SYSTEM
+    // ========================================================================
+    // stable midi handlers registered once at init (setupOneDeckSidepadHandlers)
+    //
+    // physical layout (8 pads per side × 2 sides = 16 total):
+    //   LEFT column (6+2):          RIGHT column (6+2):
+    //   [0] loop move +8x           [0] loop resize +8
+    //   [1] loop move +4x           [1] loop resize +4
+    //   [2] loop move +1x           [2] loop resize ×2 (double)
+    //   [3] loop move -1x           [3] loop resize ÷2 (halve)
+    //   [4] loop move -4x           [4] loop resize -4
+    //   [5] loop move -8x           [5] loop resize -8
+    //   [6] intro_start marker      [6] outro_start marker
+    //   [7] intro_end marker        [7] outro_end marker
+    //
+    // handlers self-dispatch on currentPage and resolve the deck dynamically at
+    // press time, so this repaint only paints - it never rebinds input handlers.
+    // marker LEDs are refreshed by the stable per-deck engine connections made
+    // in the Deck constructor.
+    // ========================================================================
 
-    // Reserve layout: top 6 for loop controls, bottom 2 for markers
-    const leftLoopPads = leftSidepads.slice(0, 6);
-    const rightLoopPads = rightSidepads.slice(0, 6);
-    const leftMarkerPads = leftSidepads.slice(6, 8);
-    const rightMarkerPads = rightSidepads.slice(6, 8);
+    LaunchpadProMK3.setupOneDeckSidepadHandlers();
+    LaunchpadProMK3.paintOneDeckSidepads();
 
-    // Helpers for resize controls
-    const adjustLoopSizeBy = (group, delta) => {
-      const current = engine.getValue(group, "beatloop_size");
-      let next = current + delta;
-      next = Math.max(0.03125, Math.min(512, next));
-      engine.setValue(group, "beatloop_size", next);
-    };
-    const adjustLoopSizeMul = (group, factor) => {
-      const current = engine.getValue(group, "beatloop_size");
-      let next = current * factor;
-      next = Math.max(0.03125, Math.min(512, next));
-      engine.setValue(group, "beatloop_size", next);
-    };
-    const wireRightPad = (pad, pressRgb, releaseRgb, onPress) => {
-      LaunchpadProMK3.sendRGB(pad, releaseRgb[0], releaseRgb[1], releaseRgb[2]);
-      midi.makeInputHandler(0xB0, pad, (channel, control, value) => {
-        if (LaunchpadProMK3.currentPage !== 1) return;
-        const deckNow = LaunchpadProMK3.oneDeckCurrent || 1;
-        const group = (LaunchpadProMK3.decks[deckNow] && LaunchpadProMK3.decks[deckNow].currentDeck) ? LaunchpadProMK3.decks[deckNow].currentDeck : (`[Channel${deckNow}]`);
-        if (value !== 0) {
-          LaunchpadProMK3.sendRGB(pad, pressRgb[0], pressRgb[1], pressRgb[2]);
-          try { onPress(group); } catch (e) { DEBUG("right sidepad onPress exception: " + e, C.R); }
-        } else {
-          LaunchpadProMK3.sendRGB(pad, releaseRgb[0], releaseRgb[1], releaseRgb[2]);
-        }
-      });
-    };
+    // Previous dynamic wiring kept for reference - it rebound every handler and
+    // leaked engine connections on every repaint:
+    // const allSidepads = LaunchpadProMK3.sidepads || [];
+    // ... per-pad wireRightPad / loop move / wireMarkerPad loops with
+    // midi.makeInputHandler and engine.makeConnection per repaint ...
 
-    // Right column: repaint as deck colour (dim if unloaded)
-    const rightIncPads = rightLoopPads.slice(0, 3);
-    const rightDecPads = rightLoopPads.slice(3, 6);
-    const _ch = `[Channel${selectedDeck}]`;
-    const _loaded = engine.getValue(_ch, "track_loaded");
-    const sideBaseRgb = (_loaded === 1) ? deckRgb : LaunchpadProMK3.darkenRGBColour(deckRgb, LaunchpadProMK3.oneDeckUnloadedDimscale);
-    const decBaseGrad = rightDecPads.map(() => sideBaseRgb);
-    const decPressGrad = rightDecPads.map(() => LaunchpadProMK3.darkenRGBColour(sideBaseRgb, LaunchpadProMK3.buttonPressDimFactor));
-    const incBaseGrad = rightIncPads.map(() => sideBaseRgb);
-    const incPressGrad = rightIncPads.map(() => LaunchpadProMK3.darkenRGBColour(sideBaseRgb, LaunchpadProMK3.buttonPressDimFactor));
-    // Emphasize center-adjacent ops only when deck is loaded (keep uniform deck colour when unloaded)
-    if (_loaded === 1) {
-      // Decrease group (bottom): nearest center is index 0 -> Halve (vivid lime)
-      if (rightDecPads.length >= 1) {
-        decBaseGrad[0] = [96, 127, 12];
-        decPressGrad[0] = LaunchpadProMK3.darkenRGBColour(decBaseGrad[0], LaunchpadProMK3.buttonPressDimFactor);
-      }
-      // Increase group (top): nearest center is index 2 -> Double (vivid aqua)
-      if (rightIncPads.length >= 3) {
-        incBaseGrad[2] = [10, 127, 120];
-        incPressGrad[2] = LaunchpadProMK3.darkenRGBColour(incBaseGrad[2], LaunchpadProMK3.buttonPressDimFactor);
-      }
-    }
-    // Wire dec (bottom): Halve, -4, -8 (top->bottom within bottom trio)
-    for (let i = 0; i < rightDecPads.length; i++) {
-      const pad = rightDecPads[i];
-      if (i === 0) wireRightPad(pad, decPressGrad[i], decBaseGrad[i], (group) => script.triggerControl(group, "loop_halve", TIMING.TRIGGER_CONTROL_STANDARD));
-      else if (i === 1) wireRightPad(pad, decPressGrad[i], decBaseGrad[i], (group) => adjustLoopSizeBy(group, -4));
-      else wireRightPad(pad, decPressGrad[i], decBaseGrad[i], (group) => adjustLoopSizeBy(group, -8));
-    }
-    // Wire inc (top): +8, +4, Double (top->bottom within top trio)
-    for (let i = 0; i < rightIncPads.length; i++) {
-      const pad = rightIncPads[i];
-      if (i === 2) wireRightPad(pad, incPressGrad[i], incBaseGrad[i], (group) => script.triggerControl(group, "loop_double", TIMING.TRIGGER_CONTROL_STANDARD));
-      else if (i === 1) wireRightPad(pad, incPressGrad[i], incBaseGrad[i], (group) => adjustLoopSizeBy(group, +4));
-      else wireRightPad(pad, incPressGrad[i], incBaseGrad[i], (group) => adjustLoopSizeBy(group, +8));
-    }
 
-    // Left column: repaint as deck colour (dim if unloaded), handlers unchanged
-    const fwdPads = leftLoopPads.slice(0, 3);
-    const backPads = leftLoopPads.slice(3, 6);
-    const backBaseGrad = backPads.map(() => sideBaseRgb);
-    const backPressGrad = backPads.map(rgb => LaunchpadProMK3.darkenRGBColour(sideBaseRgb, LaunchpadProMK3.buttonPressDimFactor));
-    const fwdBaseGrad = fwdPads.map(() => sideBaseRgb);
-    const fwdPressGrad = fwdPads.map(rgb => LaunchpadProMK3.darkenRGBColour(sideBaseRgb, LaunchpadProMK3.buttonPressDimFactor));
-    // Paint base
-    for (let i = 0; i < backPads.length; i++) {
-      const pad = backPads[i];
-      const c = backBaseGrad[i] || backBaseStart;
-      LaunchpadProMK3.sendRGB(pad, c[0], c[1], c[2]);
-    }
-    for (let i = 0; i < fwdPads.length; i++) {
-      const pad = fwdPads[i];
-      const c = fwdBaseGrad[i] || fwdBaseStart;
-      LaunchpadProMK3.sendRGB(pad, c[0], c[1], c[2]);
-    }
-    // Wire handlers: dynamic multiples of beatloop_size
-    // Backward multipliers map (top->bottom of backPads): [1x, 4x, 8x]
-    const performLoopMove = (group, beats) => {
-      // Positive beats = forward, Negative = backward
-      engine.setValue(group, "loop_move", beats);
-    };
-    const getLoopLen = (group) => {
-      const sz = engine.getValue(group, "beatloop_size");
-      return Math.max(0.03125, sz || 0);
-    };
-    const backMultipliers = [1, 4, 8];
-    for (let i = 0; i < backPads.length; i++) {
-      const pad = backPads[i];
-      const baseC = backBaseGrad[i] || backBaseStart;
-      const pressC = backPressGrad[i] || LaunchpadProMK3.darkenRGBColour(baseC, LaunchpadProMK3.buttonPressDimFactor);
-      midi.makeInputHandler(0xB0, pad, (channel, control, value) => {
-        if (LaunchpadProMK3.currentPage !== 1) return;
-        const deckNow = LaunchpadProMK3.oneDeckCurrent || 1;
-        const group = (LaunchpadProMK3.decks[deckNow] && LaunchpadProMK3.decks[deckNow].currentDeck) ? LaunchpadProMK3.decks[deckNow].currentDeck : ("[Channel" + deckNow + "]");
-        if (value !== 0) {
-          const beats = -backMultipliers[i] * getLoopLen(group);
-          performLoopMove(group, beats);
-          LaunchpadProMK3.sendRGB(pad, pressC[0], pressC[1], pressC[2]);
-        } else {
-          LaunchpadProMK3.sendRGB(pad, baseC[0], baseC[1], baseC[2]);
-        }
-      });
-    }
-    // Forward multipliers map (top->bottom of fwdPads): [8x, 4x, 1x]
-    const fwdMultipliers = [8, 4, 1];
-    for (let i = 0; i < fwdPads.length; i++) {
-      const pad = fwdPads[i];
-      const baseC = fwdBaseGrad[i] || fwdBaseStart;
-      const pressC = fwdPressGrad[i] || LaunchpadProMK3.darkenRGBColour(baseC, LaunchpadProMK3.buttonPressDimFactor);
-      midi.makeInputHandler(0xB0, pad, (channel, control, value) => {
-        if (LaunchpadProMK3.currentPage !== 1) return;
-        const deckNow = LaunchpadProMK3.oneDeckCurrent || 1;
-        const group = (LaunchpadProMK3.decks[deckNow] && LaunchpadProMK3.decks[deckNow].currentDeck) ? LaunchpadProMK3.decks[deckNow].currentDeck : ("[Channel" + deckNow + "]");
-        if (value !== 0) {
-          const beats = fwdMultipliers[i] * getLoopLen(group);
-          performLoopMove(group, beats);
-          LaunchpadProMK3.sendRGB(pad, pressC[0], pressC[1], pressC[2]);
-        } else {
-          LaunchpadProMK3.sendRGB(pad, baseC[0], baseC[1], baseC[2]);
-        }
-      });
-    }
-
-    // Bottom two pads per side: intro/outro markers near hotcue rows; paint as deck colour
-    const selectedDeckGroup = `[Channel${selectedDeck}]`;
-    const markerMapping = [
-      { pad: leftMarkerPads[0], control: "intro_start_" },
-      { pad: leftMarkerPads[1], control: "intro_end_" },
-      { pad: rightMarkerPads[0], control: "outro_start_" },
-      { pad: rightMarkerPads[1], control: "outro_end_" },
-    ];
-    const paintMarkerPad = (pad, controlBase) => {
-      if (pad === undefined) return;
-      const _ld = engine.getValue(selectedDeckGroup, "track_loaded");
-      
-      if (_ld === 1) {
-        // track loaded - check if marker is set and use appropriate colors
-        const markerSet = engine.getValue(selectedDeckGroup, `${controlBase}enabled`);
-        if (markerSet === 1) {
-          // marker is set - use full blue like trackWithIntroOutro
-          LaunchpadProMK3.sendRGB(pad, COLORS.RGB.BLUE);
-        } else {
-          // no marker set - use black to indicate available
-          LaunchpadProMK3.sendRGB(pad, COLORS.RGB.BLACK);
-        }
-      } else {
-        // track not loaded - use dimmed deck color
-        const base = LaunchpadProMK3.darkenRGBColour(deckRgb, LaunchpadProMK3.oneDeckUnloadedDimscale);
-        LaunchpadProMK3.sendRGB(pad, base[0], base[1], base[2]);
-      }
-    };
-    const wireMarkerPad = (pad, controlBase) => {
-      if (pad === undefined) return;
-      paintMarkerPad(pad, controlBase);
-      
-      // create engine connection to update LED when marker changes
-      engine.makeConnection(selectedDeckGroup, `${controlBase}enabled`, (value, group, control) => {
-        if (LaunchpadProMK3.currentPage === 1 && selectedDeck === (LaunchpadProMK3.oneDeckCurrent || 1)) {
-          paintMarkerPad(pad, controlBase);
-        }
-      });
-      
-      midi.makeInputHandler(0xB0, pad, (channel, control, value) => {
-        if (LaunchpadProMK3.currentPage !== 1) return;
-        if (value !== 0) {
-          if (LaunchpadProMK3.shiftHeld) {
-            engine.setValue(selectedDeckGroup, `${controlBase}clear`, 1);
-          } else {
-            engine.setValue(selectedDeckGroup, `${controlBase}activate`, 1);
-          }
-          // LED will update automatically via engine connection
-        }
-      });
-    };
-    for (const m of markerMapping) {
-      if (m.pad !== undefined) wireMarkerPad(m.pad, m.control);
-    }
-    
     // Light up all row0 pads with the active deck's color
     LOG.debug("updateOneDeckPage: Setting row0 colors for deck " + C.O + selectedDeck, C.M);
     const activeDeckObj = LaunchpadProMK3.decks[selectedDeck];
