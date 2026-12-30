@@ -1226,6 +1226,10 @@ LaunchpadProMK3.initVars = function () {
   LaunchpadProMK3.lastPlayposCheckTime = {
     1: 0, 2: 0, 3: 0, 4: 0
   };
+  // suppress seek detection until this timestamp after programmatic undo/redo seeks
+  LaunchpadProMK3.playposSuppressUntil = {
+    1: 0, 2: 0, 3: 0, 4: 0
+  };
 
   // Modifier button state tracking
   // Track if the shift button is pressed (accesses alternate functions)
@@ -1753,15 +1757,17 @@ LaunchpadProMK3.setupRow0BankB = function () {
         }
       });
       
-      // record playposition when any hotcue is activated (monitor hotcue 1 as proxy)
-      for (let i = 1; i <= 8; i++) {
-        engine.makeConnection(channel, `hotcue_${i}_enabled`, (value, _group, _control) => {
-          LaunchpadProMK3.recordPlayposition(deckNum);
-        });
-      }
-      
+      // Hotcue jumps need no dedicated monitor: they appear as discontinuous
+      // jumps in playposition and are captured by the seek detector below
+
       // detect manual seeks by monitoring playposition for discontinuous jumps
       engine.makeConnection(channel, "playposition", (value, _group, _control) => {
+        // Ignore jumps caused by our own undo/redo seeks
+        if (LaunchpadProMK3.playposSuppressUntil[deckNum] && Date.now() < LaunchpadProMK3.playposSuppressUntil[deckNum]) {
+          LaunchpadProMK3.lastKnownPlaypos[deckNum] = value;
+          LaunchpadProMK3.lastPlayposCheckTime[deckNum] = Date.now();
+          return;
+        }
         const now = Date.now();
         const lastPos = LaunchpadProMK3.lastKnownPlaypos[deckNum];
         const lastTime = LaunchpadProMK3.lastPlayposCheckTime[deckNum];
@@ -5707,6 +5713,8 @@ LaunchpadProMK3.undoSeek = function(deckNum) {
     if (currentIndex > 0) {
       currentIndex--;
       const targetPos = history[currentIndex];
+      // Suppress seek detection so this programmatic jump is not recorded as a user seek
+      LaunchpadProMK3.playposSuppressUntil[deckNum] = Date.now() + 500;
       engine.setValue(channel, "playposition", targetPos);
       LaunchpadProMK3.playposHistoryIndex[deckNum] = currentIndex;
       LOG.debug("undoSeek: deck " + deckNum + " -> position " + targetPos.toFixed(3) + " (index " + currentIndex + "/" + (history.length - 1) + ")", C.G);
@@ -5738,6 +5746,8 @@ LaunchpadProMK3.redoSeek = function(deckNum) {
     if (currentIndex < history.length - 1) {
       currentIndex++;
       const targetPos = history[currentIndex];
+      // Suppress seek detection so this programmatic jump is not recorded as a user seek
+      LaunchpadProMK3.playposSuppressUntil[deckNum] = Date.now() + 500;
       engine.setValue(channel, "playposition", targetPos);
       LaunchpadProMK3.playposHistoryIndex[deckNum] = currentIndex;
       LOG.debug("redoSeek: deck " + deckNum + " -> position " + targetPos.toFixed(3) + " (index " + currentIndex + "/" + (history.length - 1) + ")", C.G);
