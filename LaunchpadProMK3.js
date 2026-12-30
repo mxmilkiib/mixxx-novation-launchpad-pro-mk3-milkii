@@ -1200,15 +1200,46 @@ LaunchpadProMK3.initVars = function () {
   // Total number of pages (0..9)
   LaunchpadProMK3.totalPages = 10;
 
-  // Hotcue operation tracking
-  // Track which hotcue was last used for undo/redo system
-  LaunchpadProMK3.lastHotcue = []; // Page 0 for hotcues
+  // ============================================================================
+  // HOTCUE UNDO/REDO SYSTEM
+  // ============================================================================
+  // dual-stack architecture for undo/redo of hotcue operations
+  //
+  // data structure: typed operation objects
+  //   { type: "create"|"delete", deckNum, hotcueNum, padAddress, state? }
+  //   { type: "createmulti"|"clearall", deckNum, hotcues: [{ hotcueNum, padAddress?, state? }] }
+  //   state = { position, color, label } captured before destruction so the
+  //   operation can be inverted exactly; create/createmulti capture state lazily
+  //   at undo time, delete/clearall capture it before the destructive action
+  //
+  // operation flow:
+  //   hotcue operation → push to lastHotcue stack, redo stack invalidated
+  //   undo → pop from lastHotcue, invert it, push to redoLastDeletedHotcue
+  //   redo → pop from redoLastDeletedHotcue, re-apply it, push back to lastHotcue
+  //
+  // edge cases:
+  //   - stacks capped at hotcueUndoStackLimit (oldest operations dropped)
+  //   - createmulti/clearall are atomic: one undo inverts the whole batch
+  //   - undo/redo with empty stack → silent return
+  //   - legacy array-shaped entries are dropped rather than interpreted
+  // ============================================================================
 
-  // Track what hotcue was last deleted for redo system
+  // undo stack: most recent operation at index 0
+  // entries are typed operation objects (see pushHotcueOperation):
+  //   { type: "create"|"delete", deckNum, hotcueNum, padAddress, state? }
+  //   { type: "clearall", deckNum, hotcues: [{ hotcueNum, state }] }
+  // state = { position, color, label } captured before destruction
+  LaunchpadProMK3.lastHotcue = [];
+
+  // redo stack: most recently undone operation at index 0
   LaunchpadProMK3.redoLastDeletedHotcue = [];
 
-  // Track which deck channel was last used for hotcue operations
-  LaunchpadProMK3.lastHotcueChannel = "undefined"
+  // maximum undo/redo stack depth - oldest operations dropped beyond this
+  LaunchpadProMK3.hotcueUndoStackLimit = 32;
+
+  // track which deck channel was last used for hotcue color operations
+  // null means no hotcue used yet; consumers fall back to Channel1
+  LaunchpadProMK3.lastHotcueChannel = null
 
   // playposition undo/redo system
   // track playposition history per deck (max 16 entries)
@@ -2915,7 +2946,6 @@ LaunchpadProMK3.Deck = function (deckNum) {
   // Create hotcue buttons for all 36 hotcues (3 banks)
   // MARK: Deck main pad init
   for (let i = 1; i <= LaunchpadProMK3.totalDeckHotcueButtons; i += 1) {
-    const color_obj = "";
     this.i = i;
     // Calculate pad address: only 16 physical pads, so map both banks to same pads
     let padGridIndex = (i - 1) % LaunchpadProMK3.totalDeckHotcuePadsShown; // 0-15 for display grid
@@ -2962,19 +2992,18 @@ LaunchpadProMK3.Deck = function (deckNum) {
                 }
               }
               
+              // record whether this press creates the hotcue before activating:
+              // activate on an existing hotcue is a seek, not a creation, and
+              // must not be undoable
+              const hotcueExisted = engine.getValue(this.currentDeck, "hotcue_" + actualHotcueNum + "_enabled") === 1;
               // activate creation trigger
               engine.setValue(this.currentDeck, "hotcue_" + actualHotcueNum + "_activate", 1)
               // set new last hotcue channel
               LaunchpadProMK3.lastHotcueChannel = this.currentDeck;
-              // add new entry to undo list
-              // DEBUG(LaunchpadProMK3.lastHotcue.slice(-1))
-              // construct name of control target
-              hotcueName = "hotcue_" + (actualHotcueNum)
-              // DEBUG(hotcueName)
-              // will this hotcue be the same as the last hotcue?
-              // color_object = "";
-              if (LaunchpadProMK3.lastHotcue[0] !== this.currentDeck && LaunchpadProMK3.lastHotcue.slice(-1) !== hotcueName) {
-                LaunchpadProMK3.lastHotcue.unshift([this.currentDeck, hotcueName, padAddress, deckNum, color_obj]);
+              if (!hotcueExisted) {
+                LaunchpadProMK3.pushHotcueOperation({
+                  type: "create", deckNum: deckNum, hotcueNum: actualHotcueNum, padAddress: padAddress
+                });
               }
               // on note up, deactivate control trigger
             } else if (value === 0) {
@@ -2993,6 +3022,14 @@ LaunchpadProMK3.Deck = function (deckNum) {
               // Calculate actual hotcue number for clearing
               let actualHotcueNum = LaunchpadProMK3.hotcueNumForGridIndex(deckNum, padGridIndex);
               LOG.debug("Deck(" + C.O + deckNum + C.RE + ") (input): shift, hotcue clear " + C.RE + actualHotcueNum + C.G + " on " + C.RE + this.currentDeck, C.G);
+              // capture position/color/label before destruction so undo can restore
+              const hadHotcue = engine.getValue(this.currentDeck, "hotcue_" + actualHotcueNum + "_enabled") === 1;
+              if (hadHotcue) {
+                LaunchpadProMK3.pushHotcueOperation({
+                  type: "delete", deckNum: deckNum, hotcueNum: actualHotcueNum, padAddress: padAddress,
+                  state: LaunchpadProMK3.captureHotcueState(this.currentDeck, actualHotcueNum)
+                });
+              }
               // helper function to toggle hotcue clear control on then off
               script.triggerControl(this.currentDeck, "hotcue_" + actualHotcueNum + "_clear", TIMING.TRIGGER_CONTROL_STANDARD);
               // has to be full page refresh because a track could be on two decks
@@ -3032,16 +3069,27 @@ LaunchpadProMK3.Deck = function (deckNum) {
                   if (LaunchpadProMK3.keepPlayingMode && engine.getValue(selectedChannel, "play") !== 1) {
                     engine.setValue(selectedChannel, "play", 1);
                   }
+                  const hotcueExisted = engine.getValue(selectedChannel, "hotcue_" + actualHotcueNum + "_enabled") === 1;
                   engine.setValue(selectedChannel, "hotcue_" + actualHotcueNum + "_activate", 1);
                   LaunchpadProMK3.lastHotcueChannel = selectedChannel;
-                  const hotcueName = "hotcue_" + actualHotcueNum;
-                  LaunchpadProMK3.lastHotcue.unshift([selectedChannel, hotcueName, padAddress, selectedDeck]);
+                  if (!hotcueExisted) {
+                    LaunchpadProMK3.pushHotcueOperation({
+                      type: "create", deckNum: selectedDeck, hotcueNum: actualHotcueNum, padAddress: padAddress
+                    });
+                  }
                   engine.beginTimer(TIMING.HOTCUE_UPDATE_DELAY, function () { LaunchpadProMK3.updateHotcuePages(selectedDeck); }, true);
                 } else if (!LaunchpadProMK3.keepPlayingMode) {
                   engine.setValue(selectedChannel, "hotcue_" + actualHotcueNum + "_activate", 0);
                 }
               } else if (LaunchpadProMK3.shiftHeld) {
                 if (value !== 0) {
+                  const hadHotcue = engine.getValue(selectedChannel, "hotcue_" + actualHotcueNum + "_enabled") === 1;
+                  if (hadHotcue) {
+                    LaunchpadProMK3.pushHotcueOperation({
+                      type: "delete", deckNum: selectedDeck, hotcueNum: actualHotcueNum, padAddress: padAddress,
+                      state: LaunchpadProMK3.captureHotcueState(selectedChannel, actualHotcueNum)
+                    });
+                  }
                   script.triggerControl(selectedChannel, "hotcue_" + actualHotcueNum + "_clear", TIMING.TRIGGER_CONTROL_STANDARD);
                   LaunchpadProMK3.updateHotcuePages(selectedDeck);
                 }
@@ -3312,7 +3360,8 @@ LaunchpadProMK3.Deck = function (deckNum) {
               }
               
               engine.setValue(channel, `${sidepadControlName}activate`, 1);
-              LaunchpadProMK3.lastHotcue.unshift([deckNum, sidepadControlName, padAddress, deckNum]);
+              // marker activation is not pushed to the hotcue undo stack: it is a
+              // seek, not a creation, and undoing it would destroy the marker
             } else {
               LOG.debug("Deck(" + C.O + deckNum + C.G + ") (input): side press: deck " + C.O + deckNum + C.RE + "   channel " + C.O + channel + C.RE + "   padAddress " + C.O + padAddress + C.RE + "/" + C.O + "0x" + padAddress.toString(16).padStart(2, "0").toUpperCase() + C.RE + "   sidepadControlName: " + C.O + sidepadControlName + C.G + "clear", C.G, 1);
               engine.setValue(channel, `${sidepadControlName}clear`, 1);
@@ -5572,65 +5621,167 @@ LaunchpadProMK3.updateHotcuePage = function (deck) {
 
 
 /**
+ * capture the full state of a hotcue for later restoration
+ * MARK: captureHotcueState()
+ * @param {string} channel - channel group e.g. "[Channel1]"
+ * @param {number} hotcueNum - hotcue number (1-36)
+ * @returns {object} state object with position (samples), color, label
+ */
+LaunchpadProMK3.captureHotcueState = function (channel, hotcueNum) {
+  const state = {
+    position: engine.getValue(channel, "hotcue_" + hotcueNum + "_position"),
+    color: engine.getValue(channel, "hotcue_" + hotcueNum + "_color"),
+    label: ""
+  };
+  const player = engine.getPlayer(channel);
+  if (player && typeof player.hotcueLabel === "function") {
+    try { state.label = player.hotcueLabel(hotcueNum) || ""; } catch (_e) { state.label = ""; }
+  }
+  return state;
+};
+
+/**
+ * restore a hotcue from captured state without touching the playhead
+ * MARK: restoreHotcueState()
+ * recipe: hotcue_X_setcue creates a cue at the current position, then writing
+ * hotcue_X_position moves it to the captured position (the documented move path),
+ * then color and label are restored
+ * @param {string} channel - channel group e.g. "[Channel1]"
+ * @param {number} hotcueNum - hotcue number (1-36)
+ * @param {object} state - state object from captureHotcueState
+ * @returns {void}
+ */
+LaunchpadProMK3.restoreHotcueState = function (channel, hotcueNum, state) {
+  if (!state || state.position === undefined || state.position < 0) {
+    LOG.debug("restoreHotcueState: no valid state for hotcue " + hotcueNum + " on " + channel, C.Y);
+    return;
+  }
+  // if the hotcue already exists there is nothing to restore
+  if (engine.getValue(channel, "hotcue_" + hotcueNum + "_enabled") === 1) {
+    LOG.debug("restoreHotcueState: hotcue " + hotcueNum + " already set on " + channel + ", skipping", C.Y);
+    return;
+  }
+  // create then move: setcue always creates a regular cue regardless of loop state
+  script.triggerControl(channel, "hotcue_" + hotcueNum + "_setcue", TIMING.TRIGGER_CONTROL_HOTCUE_UNDO);
+  engine.setValue(channel, "hotcue_" + hotcueNum + "_position", state.position);
+  if (state.color !== undefined && state.color >= 0) {
+    engine.setValue(channel, "hotcue_" + hotcueNum + "_color", state.color);
+  }
+  if (state.label) {
+    LaunchpadProMK3.setHotcueLabel(channel, hotcueNum, state.label);
+  }
+  LOG.debug("restoreHotcueState: restored hotcue " + hotcueNum + " on " + channel + " at " + state.position, C.G);
+};
+
+/**
+ * push a typed operation onto the hotcue undo stack
+ * MARK: pushHotcueOperation()
+ * truncates the redo stack (new branch invalidates redos) and caps stack depth
+ * @param {object} op - operation object (see initVars for shape)
+ * @returns {void}
+ */
+LaunchpadProMK3.pushHotcueOperation = function (op) {
+  LaunchpadProMK3.lastHotcue.unshift(op);
+  if (LaunchpadProMK3.lastHotcue.length > LaunchpadProMK3.hotcueUndoStackLimit) {
+    LaunchpadProMK3.lastHotcue.length = LaunchpadProMK3.hotcueUndoStackLimit;
+  }
+  // a new operation invalidates everything in the redo stack
+  LaunchpadProMK3.redoLastDeletedHotcue = [];
+};
+
+/**
  * undo the last hotcue operation
  * MARK: p0 undoLastHotcue()
- * maintains a stack of operations for undo/redo functionality
+ *
+ * typed operation inversion:
+ *   create   -> clear the hotcue (state captured now, while it still exists, for redo)
+ *   delete   -> restore the hotcue from the state captured before deletion
+ *   clearall -> restore every hotcue in the atomic snapshot
+ *
  * @returns {void}
  */
 LaunchpadProMK3.undoLastHotcue = function () {
   LOG.debug("undoLastHotcue: ####################### undooooo", 1, 0, null, C.G);
-  // Check that a hotcue has been created
-  const popped = LaunchpadProMK3.lastHotcue.shift();
-  if (popped === undefined) { DEBUG("no undo stack"); return }
-  LOG.debug("undoLastHotcue: ## popped:  " + popped, 1, 0, null, C.O);
-  LOG.debug("undoLastHotcue: ## LaunchpadProMK3.lastHotcue:  " + LaunchpadProMK3.lastHotcue, 1, 0, null, C.G);
-  LOG.debug("undoLastHotcue: ## LaunchpadProMK3.redoLastDeletedHotcue:  " + LaunchpadProMK3.redoLastDeletedHotcue, C.G);
-  const channel = popped[0];
-  // Deserealise array
-  const control = popped[1];
-  const padAddress = popped[2];
-  const deckNum = popped[3];
-  LOG.debug("## undoLastHotcue:   cont  " + control + ",   channel  " + channel + ",   deck  " + deckNum + ",   pad " + padAddress, C.O);
-  // let colour // UNUSED VARIABLE
-  // Clear hotcue
-  // Common JS func to toggle a control on then off again
-  script.triggerControl(channel, control + "_clear", TIMING.TRIGGER_CONTROL_HOTCUE_UNDO);
-  // Add undone hotcue to redo list, in case
-  LaunchpadProMK3.redoLastDeletedHotcue.unshift(popped);
-  LOG.debug("undoLastHotcue: ## LaunchpadProMK3.redoLastDeletedHotcue:  " + LaunchpadProMK3.redoLastDeletedHotcue);
-  // Reset pad colour to deck colour
-  LaunchpadProMK3.sendHEX(padAddress, LaunchpadProMK3.decks[deckNum].deckColour);
-  LaunchpadProMK3.updateHotcuePage();
+
+  const op = LaunchpadProMK3.lastHotcue.shift();
+  if (op === undefined) { DEBUG("no undo stack"); return }
+  // legacy array-shaped entries predate the typed system; drop them rather than guess
+  if (typeof op.type !== "string") {
+    LOG.debug("undoLastHotcue: dropping legacy untyped undo entry", C.Y);
+    return;
+  }
+  LOG.debug("undoLastHotcue: ## op " + op.type + " hotcue " + op.hotcueNum + " deck " + op.deckNum, 1, 0, null, C.O);
+
+  if (op.type === "create") {
+    const channel = "[Channel" + op.deckNum + "]";
+    // capture state before clearing so redo can restore what the user made
+    op.state = LaunchpadProMK3.captureHotcueState(channel, op.hotcueNum);
+    script.triggerControl(channel, "hotcue_" + op.hotcueNum + "_clear", TIMING.TRIGGER_CONTROL_HOTCUE_UNDO);
+  } else if (op.type === "delete") {
+    LaunchpadProMK3.restoreHotcueState("[Channel" + op.deckNum + "]", op.hotcueNum, op.state);
+  } else if (op.type === "createmulti" || op.type === "clearall") {
+    const channel = "[Channel" + op.deckNum + "]";
+    for (const entry of op.hotcues) {
+      if (op.type === "createmulti") {
+        // capture each live state for redo, then clear
+        entry.state = LaunchpadProMK3.captureHotcueState(channel, entry.hotcueNum);
+        script.triggerControl(channel, "hotcue_" + entry.hotcueNum + "_clear", TIMING.TRIGGER_CONTROL_HOTCUE_UNDO);
+      } else {
+        LaunchpadProMK3.restoreHotcueState(channel, entry.hotcueNum, entry.state);
+      }
+    }
+  }
+
+  LaunchpadProMK3.redoLastDeletedHotcue.unshift(op);
+  if (LaunchpadProMK3.redoLastDeletedHotcue.length > LaunchpadProMK3.hotcueUndoStackLimit) {
+    LaunchpadProMK3.redoLastDeletedHotcue.length = LaunchpadProMK3.hotcueUndoStackLimit;
+  }
+  LaunchpadProMK3.updateHotcuePages();
   LOG.debug("undoLastHotcue: leaving undoLastHotcue..", 1, 1, null, C.R)
 };
 
 
 
 
-// MARK: P0 REDOLASTHOTCUE()
-// redo the last undone hotcue operation
-// restores hotcues that were previously undone
+/**
+ * redo the last undone hotcue operation
+ * MARK: p0 redoLastHotcue()
+ *
+ * typed operation re-application:
+ *   create/createmulti -> restore the hotcue(s) from the state captured at undo time
+ *   delete             -> clear the hotcue again
+ *   clearall           -> clear every hotcue in the snapshot again
+ *
+ * @returns {void}
+ */
 LaunchpadProMK3.redoLastHotcue = function () {
   LOG.debug("redoLastHotcue: ####################### REDOOO", 1, 1, null, C.R);
-  // Check if a hotcue has been undone
-  if (LaunchpadProMK3.redoLastDeletedHotcue[0] === undefined) { return; }
-  // Get the undone hotcue to redo
-  const unpopped = LaunchpadProMK3.redoLastDeletedHotcue.shift();
-  LOG.debug("redoLastHotcue: ## unpopped:  " + unpopped, 1, 0, null, C.O);
-  LOG.debug("redoLastHotcue: ## LaunchpadProMK3.redoLastDeletedHotcue:  " + LaunchpadProMK3.redoLastDeletedHotcue, 1, 0, null, C.O);
-  // Deserialise the hotcue to redo
-  const channel = unpopped[0];
-  const control = unpopped[1];
-  const padAddress = unpopped[2];
-  const deckNum = unpopped[3];
-  // const colour = unpopped[4]; // UNUSED VARIABLE
-  LOG.debug("### redoLastHotcue:   cont; " + control + ",   chan; " + channel + ",   deck; " + deckNum + ",   pad;" + padAddress);
-  // Activate the hotcue to undelete it
-  script.triggerControl(channel, control + "_activate", TIMING.TRIGGER_CONTROL_HOTCUE_UNDO);
-  // Add redone hotcue back to undo stack again
-  LaunchpadProMK3.lastHotcue.unshift([channel, control, padAddress, deckNum]);
-  LOG.debug("## LaunchpadProMK3.lastHotcue:  " + LaunchpadProMK3.lastHotcue);
-  LaunchpadProMK3.updateHotcuePage();
+
+  const op = LaunchpadProMK3.redoLastDeletedHotcue.shift();
+  if (op === undefined) { return; }
+  if (typeof op.type !== "string") {
+    LOG.debug("redoLastHotcue: dropping legacy untyped redo entry", C.Y);
+    return;
+  }
+  LOG.debug("redoLastHotcue: ## op " + op.type + " hotcue " + op.hotcueNum + " deck " + op.deckNum, 1, 0, null, C.O);
+
+  if (op.type === "create") {
+    LaunchpadProMK3.restoreHotcueState("[Channel" + op.deckNum + "]", op.hotcueNum, op.state);
+  } else if (op.type === "delete") {
+    script.triggerControl("[Channel" + op.deckNum + "]", "hotcue_" + op.hotcueNum + "_clear", TIMING.TRIGGER_CONTROL_HOTCUE_UNDO);
+  } else if (op.type === "createmulti" || op.type === "clearall") {
+    const channel = "[Channel" + op.deckNum + "]";
+    for (const entry of op.hotcues) {
+      if (op.type === "createmulti") {
+        LaunchpadProMK3.restoreHotcueState(channel, entry.hotcueNum, entry.state);
+      } else {
+        script.triggerControl(channel, "hotcue_" + entry.hotcueNum + "_clear", TIMING.TRIGGER_CONTROL_HOTCUE_UNDO);
+      }
+    }
+  }
+
+  LaunchpadProMK3.lastHotcue.unshift(op);
+  LaunchpadProMK3.updateHotcuePages();
   LOG.debug("redoLastHotcue: leaving redoLastHotcue..", 1, 1, null, C.R)
 };
 
@@ -5779,38 +5930,27 @@ LaunchpadProMK3.clearAllHotcues = function (deckNum) {
   const channel = `[Channel${deckNum}]`;
   const clearedHotcues = [];
   
-  // Loop through all 32 hotcues for this deck
+  // Loop through all hotcues for this deck
   for (let hotcueNum = 1; hotcueNum <= LaunchpadProMK3.totalDeckHotcueButtons; hotcueNum++) {
     const hotcueName = "hotcue_" + hotcueNum;
     
-    // Check if this hotcue exists (has a position set)
-    const hotcuePosition = engine.getValue(channel, hotcueName + "_position");
-    if (hotcuePosition !== -1) {
-      // Calculate the pad address for this hotcue (for undo list)
-      // Only hotcues 1-16 are directly visible on pads, but we track all for undo
-      let padAddress = 0;
-      if (hotcueNum <= LaunchpadProMK3.totalDeckHotcuePadsShown) {
-        const deckObj = LaunchpadProMK3.decks[deckNum];
-        if (deckObj && deckObj.pads) {
-          padAddress = deckObj.pads[hotcueNum - 1] || 0;
-        }
-      }
-      
-      // Clear the hotcue
+    // capture full state before clearing so a single undo restores everything atomically
+    if (engine.getValue(channel, hotcueName + "_enabled") === 1) {
+      clearedHotcues.push({
+        hotcueNum: hotcueNum,
+        state: LaunchpadProMK3.captureHotcueState(channel, hotcueNum)
+      });
       script.triggerControl(channel, hotcueName + "_clear", TIMING.TRIGGER_CONTROL_HOTCUE_UNDO);
-      
-      // Add to cleared hotcues list for undo (in reverse order so undo works correctly)
-      clearedHotcues.unshift([channel, hotcueName, padAddress, deckNum]);
-      
       LOG.debug("clearAllHotcues: Cleared hotcue " + hotcueNum + " on deck " + deckNum);
     }
   }
   
-  // Add all cleared hotcues to the undo stack
+  // push as one atomic operation - a single undo restores the whole deck
   if (clearedHotcues.length > 0) {
-    // Add all cleared hotcues to the beginning of the undo list
-    LaunchpadProMK3.lastHotcue = clearedHotcues.concat(LaunchpadProMK3.lastHotcue);
-    LOG.debug("clearAllHotcues: Added " + clearedHotcues.length + " hotcues to undo list");
+    LaunchpadProMK3.pushHotcueOperation({
+      type: "clearall", deckNum: deckNum, hotcues: clearedHotcues
+    });
+    LOG.debug("clearAllHotcues: Added atomic clearall op with " + clearedHotcues.length + " hotcues to undo stack");
   }
   
   // Update the display
@@ -5835,22 +5975,36 @@ const leadupCues = {
   "8": { control: "beatjump_128_forward", colour: 0x5C3F97, label: "+128" },   // +128, purple
 }
 
-// Helper function to set hotcue label using new UTF-8 string controls
+// Helper function to set hotcue label using the player proxy API
 LaunchpadProMK3.setHotcueLabel = function(group, hotcueNumber, labelText) {
   try {
-    const labelControl = "hotcue_" + hotcueNumber + "_label_text";
-    engine.setStringValue(group, labelControl, labelText);
-    print("LaunchpadProMK3: Set hotcue " + hotcueNumber + " label to: " + labelText);
+    const player = engine.getPlayer(group);
+    if (!player) {
+      print("LaunchpadProMK3: Unable to set hotcue " + hotcueNumber + " label: no player for " + group);
+      return false;
+    }
+    const success = player.setHotcueLabel(hotcueNumber, labelText);
+    if (success) {
+      print("LaunchpadProMK3: Set hotcue " + hotcueNumber + " label to: " + labelText);
+    } else {
+      print("LaunchpadProMK3: Unable to set hotcue " + hotcueNumber + " label to: " + labelText);
+    }
+    return success;
   } catch (e) {
     print("LaunchpadProMK3: Error setting hotcue label: " + e);
+    return false;
   }
 };
 
-// Helper function to get hotcue label using new UTF-8 string controls
+// Helper function to get hotcue label using the player proxy API
 LaunchpadProMK3.getHotcueLabel = function(group, hotcueNumber) {
   try {
-    const labelControl = "hotcue_" + hotcueNumber + "_label_text";
-    return engine.getStringValue(group, labelControl);
+    const player = engine.getPlayer(group);
+    if (!player) {
+      print("LaunchpadProMK3: Unable to get hotcue " + hotcueNumber + " label: no player for " + group);
+      return "";
+    }
+    return player.hotcueLabel(hotcueNumber);
   } catch (e) {
     print("LaunchpadProMK3: Error getting hotcue label: " + e);
     return "";
@@ -5923,10 +6077,22 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
   LaunchpadProMK3._hotcueSequenceTokens[deck] = token;
   LOG.debug("createLeadupDropHotcues: token created for deck " + C.O + deck, C.G);
 
+  // hotcues created by this sequence run, flushed as one atomic createmulti op
+  const createdHotcues = [];
+  const flushSequenceUndo = function () {
+    if (createdHotcues.length > 0) {
+      LaunchpadProMK3.pushHotcueOperation({
+        type: "createmulti", deckNum: deck, hotcues: createdHotcues.slice()
+      });
+      createdHotcues.length = 0;
+    }
+  };
+
   const processStep = function () {
     // Abort early if sequence was canceled before this step
     if (LaunchpadProMK3._hotcueSequenceTokens && LaunchpadProMK3._hotcueSequenceTokens[deck] !== token) {
       LOG.debug("createLeadupDropHotcues: sequence canceled before step; abort", C.Y);
+      flushSequenceUndo();
       LaunchpadProMK3.updateHotcuePages(deck);
       return;
     }
@@ -5935,6 +6101,8 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
       try { engine.setValue(group, "playposition", originalPlayPosition); } catch (e) {}
       LaunchpadProMK3._hotcueSequenceTimers[deck] = null;
       if (LaunchpadProMK3._hotcueSequenceTokens) { LaunchpadProMK3._hotcueSequenceTokens[deck] = null; }
+      // flush whatever the sequence created as one atomic undo operation
+      flushSequenceUndo();
       // Update hotcue display on current page
       LaunchpadProMK3.updateHotcuePages(deck);
       return;
@@ -5973,6 +6141,7 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
       if (LaunchpadProMK3._hotcueSequenceTokens && LaunchpadProMK3._hotcueSequenceTokens[deck] !== token) {
         LOG.debug("createLeadupDropHotcues: timer fired after cancel; abort", C.Y);
         try { engine.setValue(group, "playposition", originalPlayPosition); } catch (e) {}
+        flushSequenceUndo();
         LaunchpadProMK3.updateHotcuePages(deck);
         return;
       }
@@ -6015,8 +6184,8 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
             LOG.debug("createLeadupDropHotcues: LaunchpadProMK3.decks[deck].deckMainSliceStartIndex " + C.O + LaunchpadProMK3.decks[deck].deckMainSliceStartIndex);
             const pad = LaunchpadProMK3.decks[deck].deckMainSliceStartIndex + hotcueSpace;
             LOG.debug("createLeadupDropHotcues: pad " + C.O + pad);
-            // add to undo list
-            LaunchpadProMK3.lastHotcue.unshift([group, hotcueSpaceTitle, pad, deck, colour]);
+            // collect for the atomic createmulti op flushed when the sequence ends
+            createdHotcues.push({ hotcueNum: hotcueSpace + 1, padAddress: pad });
 
             // add to existing check
             hotcuePositions[hotcueSpace] = samplesNow;
@@ -6036,6 +6205,7 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
       if (LaunchpadProMK3._hotcueSequenceTokens && LaunchpadProMK3._hotcueSequenceTokens[deck] !== token) {
         LOG.debug("createLeadupDropHotcues: canceled before next step; stop", C.Y);
         try { engine.setValue(group, "playposition", originalPlayPosition); } catch (e) {}
+        flushSequenceUndo();
         LaunchpadProMK3.updateHotcuePages(deck);
         return;
       }
