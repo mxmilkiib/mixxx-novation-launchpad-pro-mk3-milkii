@@ -1148,6 +1148,11 @@ LaunchpadProMK3.initVars = function () {
   // const scaleColumnRgb = LaunchpadProMK3.bpmScaleColumns.map(column => LaunchpadProMK3.hexToRGB(column.colour));
 
   LaunchpadProMK3.totalDecks = Object.keys(LaunchpadProMK3.deck.config).length;
+  // two-deck mode is not validated: bank math, grid slicing and input registration
+  // are written for 16 pads per deck. gate it explicitly rather than break silently
+  if (LaunchpadProMK3.totalDecks === 2) {
+    LOG.warn("TWO-DECK MODE IS UNTESTED AND UNSUPPORTED - grid layout, hotcue banks and undo/redo assume 4 decks with 16 pads each. expect broken behaviour", 1, 1, null, C.R);
+  }
   // Hotcue system configuration
   // Separate variables: total hotcues vs grid display 
   LaunchpadProMK3.totalDeckHotcuePadsShown = 64 / LaunchpadProMK3.totalDecks; // Grid display calculation (16 per deck for 4 decks)
@@ -2438,7 +2443,6 @@ LaunchpadProMK3.handleLoopControl = function(channel, padAddress, gridPosition, 
           }
           LaunchpadProMK3.loopActivePadByDeck[deckNum] = null;
           LaunchpadProMK3.updateRow0SelectedDeckSwatch();
-          LaunchpadProMK3.setupOneDeckRow1DeckButtons(deck);
           return true;
         }
         // If a different pad is pressed while a loop is active, clear it first
@@ -3216,10 +3220,10 @@ LaunchpadProMK3.Deck = function (deckNum) {
               // if the last number is zero
               LOG.debug(parseInt(padAddress / 10));
               if (parseInt(padAddress / 10) % 2 !== 0) {
-                // what is the first digit of the pad
+                // Odd rows are star rating rows; they alternate up/down down the grid
+                // Rows 7x/3x are stars_up, rows 5x/1x are stars_down
                 let firstDigit = Math.floor(padAddress / 10);
-                // if the first digit is even then pad is stars up, and vice versa
-                bpmScaleColumnsControl = (firstDigit % 2 === 0) ? "stars_up" : "stars_down";
+                bpmScaleColumnsControl = (firstDigit % 4 === 3) ? "stars_up" : "stars_down";
               }
               // trigger the control (on then off)
               script.triggerControl(this.currentDeck, bpmScaleColumnsControl, TIMING.TRIGGER_CONTROL_STANDARD);
@@ -3589,195 +3593,10 @@ LaunchpadProMK3.Deck.prototype = new components.Deck();
 
 
 //// Animation System for Page 8
-LaunchpadProMK3.animations = {
-    currentAnimation: 0,
-    currentHue: 0,
-    autoHue: false,
-    hueSpeed: 1,
-    animationFrame: null,
-    lastFrameTime: 0,
-    frameInterval: 50, // ms per frame (20 FPS)
-    
-    // Animation presets
-    animations: [
-        { name: 'Rainbow Wave', func: 'rainbowWave' },
-        { name: 'Pulsing Grid', func: 'pulsingGrid' },
-        { name: 'Color Spiral', func: 'colorSpiral' },
-        { name: 'Scan Lines', func: 'scanLines' }
-    ],
-    
-    // Initialize animation system
-    init: function() {
-        this.currentAnimation = 0;
-        this.currentHue = 0;
-        this.autoHue = false;
-        this.stopAnimation();
-    },
-    
-    // Start the animation loop
-    startAnimation: function() {
-        if (this.animationFrame) return;
-        this.lastFrameTime = Date.now();
-        this.animationLoop();
-    },
-    
-    // Stop the animation loop
-    stopAnimation: function() {
-        if (this.animationFrame) {
-            cancelAnimationFrame(this.animationFrame);
-            this.animationFrame = null;
-        }
-    },
-    
-    // Main animation loop
-    animationLoop: function() {
-        const now = Date.now();
-        const delta = now - this.lastFrameTime;
-        
-        if (delta >= this.frameInterval) {
-            this.lastFrameTime = now - (delta % this.frameInterval);
-            this.updateAnimation();
-        }
-        
-        this.animationFrame = requestAnimationFrame(this.animationLoop.bind(this));
-    },
-    
-    // Update current animation frame
-    updateAnimation: function() {
-        if (this.autoHue) {
-            this.currentHue = (this.currentHue + this.hueSpeed) % 360;
-        }
-        
-        const animFunc = this[this.animations[this.currentAnimation].func];
-        if (typeof animFunc === 'function') {
-            animFunc.call(this);
-        }
-    },
-    
-    // Cycle to next animation
-    nextAnimation: function() {
-        this.currentAnimation = (this.currentAnimation + 1) % this.animations.length;
-        this.updatePageIndicator();
-    },
-    
-    // Cycle to previous animation
-    prevAnimation: function() {
-        this.currentAnimation = (this.currentAnimation - 1 + this.animations.length) % this.animations.length;
-        this.updatePageIndicator();
-    },
-    
-    // Toggle auto-hue cycling
-    toggleAutoHue: function() {
-        this.autoHue = !this.autoHue;
-        this.updatePageIndicator();
-    },
-    
-    // Update hue manually
-    updateHue: function(delta) {
-        this.currentHue = (this.currentHue + delta + 360) % 360;
-        this.updatePageIndicator();
-    },
-    
-    // Update page indicator lights
-    updatePageIndicator: function() {
-        // Update row0[2] and row0[3] to show current animation and mode
-        const animColor = this.autoHue ? [0, 127, 0] : [0, 0, 127];
-        sendRGB(0x02, ...animColor); // Animation selector
-        sendRGB(0x03, Math.floor(this.currentHue * 255 / 360), 255, 255); // Color indicator
-    },
-    
-    // Animation: Rainbow wave effect
-    rainbowWave: function() {
-        const time = Date.now() * 0.001;
-        const speed = 0.5;
-        
-        for (let y = 0; y < 8; y++) {
-            for (let x = 0; x < 8; x++) {
-                const dx = x / 7 * 2 - 1;
-                const dy = y / 7 * 2 - 1;
-                const dist = Math.sqrt(dx * dx + dy * dy) / Math.SQRT2;
-                const hue = ((this.currentHue + (x + y) * 15 + time * 50) % 360) / 360;
-                const sat = 1.0 - dist * 0.5;
-                const val = 0.5 + Math.sin(time * speed + dist * 5) * 0.5;
-                
-                const rgb = this.hsvToRgb(hue, sat, val);
-                sendRGB((y + 1) * 0x10 + x, ...rgb);
-            }
-        }
-    },
-    
-    // Animation: Pulsing grid
-    pulsingGrid: function() {
-        const time = Date.now() * 0.001;
-        const speed = 0.7;
-        
-        for (let y = 0; y < 8; y++) {
-            for (let x = 0; x < 8; x++) {
-                const dx = (x / 7) * 2 - 1;
-                const dy = (y / 7) * 2 - 1;
-                const dist = Math.sqrt(dx * dx + dy * dy);
-                
-                const pulse = (Math.sin(time * speed + dist * 4) + 1) * 0.5;
-                const hue = (this.currentHue + dist * 30) % 360 / 360;
-                const sat = 0.8;
-                const val = 0.2 + pulse * 0.8;
-                
-                const rgb = this.hsvToRgb(hue, sat, val);
-                sendRGB((y + 1) * 0x10 + x, ...rgb);
-            }
-        }
-    },
-    
-    // Animation: Color spiral
-    colorSpiral: function() {
-        const time = Date.now() * 0.001;
-        const centerX = 3.5;
-        const centerY = 3.5;
-        
-        for (let y = 0; y < 8; y++) {
-            for (let x = 0; x < 8; x++) {
-                const dx = x - centerX;
-                const dy = y - centerY;
-                const angle = (Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2);
-                const dist = Math.sqrt(dx * dx + dy * dy) / 5.0;
-                
-                const hue = ((this.currentHue / 360) + angle * 0.5 + time * 0.2) % 1.0;
-                const sat = 0.8;
-                const val = 0.5 + Math.sin(dist * 4 - time * 2) * 0.5;
-                
-                const rgb = this.hsvToRgb(hue, sat, val);
-                sendRGB((y + 1) * 0x10 + x, ...rgb);
-            }
-        }
-    },
-    
-    // Animation: Scan lines
-    scanLines: function() {
-        const time = Date.now() * 0.001;
-        const speed = 1.0;
-        
-        for (let y = 0; y < 8; y++) {
-            const linePos = (time * speed + y * 0.2) % 2.0;
-            const lineBrightness = Math.max(0, 1.0 - Math.abs(1.0 - linePos));
-            
-            for (let x = 0; x < 8; x++) {
-                const hue = ((this.currentHue + x * 20) % 360) / 360;
-                const sat = 0.8;
-                const val = 0.2 + lineBrightness * 0.8;
-                
-                const rgb = this.hsvToRgb(hue, sat, val);
-                sendRGB((y + 1) * 0x10 + x, ...rgb);
-            }
-        }
-    },
-    
-    // Convert HSV to RGB (h: 0-1, s: 0-1, v: 0-1) - uses consolidated function
-    hsvToRgb: function(h, s, v) {
-        return LaunchpadProMK3.hsvToRgb(h, s, v, 127);
-    }
-};
-// Initialize animations when the script loads
-LaunchpadProMK3.animations.init();
+// (the old wall-clock `.animations` RAF system was removed: it could never run
+// in Mixxx's engine - no requestAnimationFrame, no global sendRGB, wrong pad
+// math - and everything it did exists in better form in the beat-driven `anim`
+// engine below; the historical code is in git history)
 
 
 /**
@@ -4856,17 +4675,12 @@ LaunchpadProMK3.sidepadDeckColour = function (d) {
       if (!cfg) { continue; }
       if (cfg.primary === LaunchpadProMK3.currentPage) { highlightIndex = i; isAlt = false; break; }
       if (cfg.alt !== null && cfg.alt === LaunchpadProMK3.currentPage) { highlightIndex = i; isAlt = true; break; }
+      if (cfg.altPage !== null && cfg.altPage !== undefined && cfg.altPage === LaunchpadProMK3.currentPage) { highlightIndex = i; isAlt = true; break; }
     }
 
     if (highlightIndex !== null) {
       const rgb = isAlt ? LaunchpadProMK3.pageAltHighlightRgb : LaunchpadProMK3.pagePrimaryHighlightRgb;
       LaunchpadProMK3.sendRGB(row2[highlightIndex + 1], rgb);
-    }
-
-    // Highlight 4th button when on animation pages (8/9)
-    if (LaunchpadProMK3.currentPage === 8 || LaunchpadProMK3.currentPage === 9) {
-      const rgb = LaunchpadProMK3.pageAltHighlightRgb;
-      LaunchpadProMK3.sendRGB(row2[4], rgb);
     }
 
     // ensure Undo button (row2 pad 6) LED is set and not overridden by page paints
