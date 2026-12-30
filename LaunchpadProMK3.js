@@ -2137,7 +2137,7 @@ LaunchpadProMK3.handleLoopControl = function(channel, padAddress, gridPosition, 
       // Always use _activate for reliability across all sizes; we implement toggle semantics in-script
       const isPressed = (pressValue === undefined) ? true : (pressValue !== 0);
       const suffix = "_activate";
-      const control = LaunchpadProMK3.buildLoopControlName({ roll: useRoll, reverse: false, size: sizeStr, suffix: suffix });
+      const control = LaunchpadProMK3.buildLoopControlName({ roll: useRoll, reverse: isReverse, size: sizeStr, suffix: suffix });
       LOG.debug("handleLoopControl: isPressed=" + isPressed + " control=" + control, C.Y);
 
       if (useRoll) {
@@ -2153,8 +2153,7 @@ LaunchpadProMK3.handleLoopControl = function(channel, padAddress, gridPosition, 
               }
               // ensure persistent loop is off first
               try { if (engine.getValue(channel, CONTROLS.LOOP_ENABLED) === 1) { engine.setValue(channel, CONTROLS.LOOP_ENABLED, 0); LaunchpadProMK3.oneDeckActiveLoopPad = null; } } catch (e) { DEBUG("disable persistent loop exception: " + e, C.R); }
-              // engage roll
-              try { if (isReverse) { engine.setValue(channel, CONTROLS.LOOP_ANCHOR, 1); } } catch (e) { DEBUG("set loop_anchor exception: " + e, C.R); }
+              // engage roll; reverse direction is encoded in the control name itself
               try { engine.setValue(channel, control, 1); } catch (e) { DEBUG("engage roll control exception: " + e, C.R); }
               LaunchpadProMK3.oneDeckActiveRollByDeck[deckNumLocal] = { pad: padAddress, control: control };
               try { LaunchpadProMK3.sendRGB(padAddress, COLORS.RGB.ACTIVE_GREEN); } catch (e) { DEBUG("sendRGB active green exception: " + e, C.R); }
@@ -2199,9 +2198,8 @@ LaunchpadProMK3.handleLoopControl = function(channel, padAddress, gridPosition, 
                 LaunchpadProMK3.requestLoopLEDRefresh(1);
               }
             } catch (e) { DEBUG("disable persistent loop exception: " + e, C.R); }
-            // Engage this roll
-            try { if (isReverse) { engine.setValue(channel, CONTROLS.LOOP_ANCHOR, 1); } } catch (e) { DEBUG("set loop_anchor exception: " + e, C.R); }
-            // engage roll and keep it on until toggled off explicitly
+            // Engage this roll and keep it on until toggled off explicitly
+            // Reverse direction is encoded in the control name itself
             try { engine.setValue(channel, control, 1); } catch (e) { DEBUG("engage roll control exception: " + e, C.R); }
             LaunchpadProMK3.oneDeckActiveRollByDeck[deckNumLocal] = { pad: padAddress, control: control };
             // keep it visibly green immediately; overlay will keep it
@@ -2383,8 +2381,7 @@ LaunchpadProMK3.handleLoopControl = function(channel, padAddress, gridPosition, 
           engine.setValue(channel, rollRec.control, 0);
           LaunchpadProMK3.oneDeckActiveRollByDeck[deckNum] = null;
         }
-        // anchor reverse and engage latched roll
-        try { if (isReverse) { engine.setValue(channel, "loop_anchor", 1); } } catch (e) { DEBUG("set loop_anchor exception: " + e, C.R); }
+        // Engage latched roll; reverse direction is encoded in the control name itself
         try { engine.setValue(channel, loopControl, 1); } catch (e) { DEBUG("engage roll control exception: " + e, C.R); }
         try {
           LaunchpadProMK3.oneDeckActiveRollByDeck[deckNum] = { pad: padAddress, control: loopControl };
@@ -2419,6 +2416,16 @@ LaunchpadProMK3.handleLoopControl = function(channel, padAddress, gridPosition, 
           engine.setValue(channel, rollRec.control, 0);
           LaunchpadProMK3.oneDeckActiveRollByDeck[deckNum] = null;
         }
+        // Shift means remove only, never create a new loop
+        if (LaunchpadProMK3.shiftHeld) {
+          try { LaunchpadProMK3.requestLoopLEDRefresh(pageType); } catch (e) { DEBUG("requestLoopLEDRefresh exception: " + e, C.R); }
+          return true;
+        }
+        // Activate the persistent loop and record the pad for the LED overlay
+        script.triggerControl(channel, loopControl, TIMING.TRIGGER_CONTROL_STANDARD);
+        LaunchpadProMK3.loopActivePadByDeck[deckNum] = padAddress;
+        try { LaunchpadProMK3.requestLoopLEDRefresh(pageType); } catch (e) { DEBUG("requestLoopLEDRefresh exception: " + e, C.R); }
+        return true;
       }
     } catch (e) { DEBUG("Loop toggle check exception: " + e, C.Y); }
   }
