@@ -2962,8 +2962,19 @@ LaunchpadProMK3.Deck = function (deckNum) {
       number: this.i, // This is the hotcue number
       padAddress: padAddress,
 
+      // output rendering is owned by the manual bank-aware connections in this
+      // constructor (and updateHotcueLights), not by ComponentsJS: the component
+      // output path is bank-unaware and double-painted every pad. shadowing
+      // connect/output here keeps the objects structural but their output inert
+      connect: function () { /* output owned by manual connections */ },
+      output: function () { /* output owned by manual connections */ },
+
       // what happens when pads get pressed
-      input: midi.makeInputHandler(MIDI.NOTE_ON, padAddress, (channel, control, value, status) => {
+      // hotcues 17-36 alias onto the same 16 physical pads as hotcues 1-16, and the
+      // handler logic recalculates the actual hotcue from the live bank state, so a
+      // single registration per physical pad covers all banks. registering for every
+      // logical hotcue would multiply every press (and fire wrong beatjump controls)
+      input: (i <= LaunchpadProMK3.totalDeckHotcuePadsShown) ? midi.makeInputHandler(MIDI.NOTE_ON, padAddress, (channel, control, value, status) => {
         if (value !== 0) { DEBUG("Deck(" + C.O + deckNum + C.RE + ") (input):   main pad press: " + C.O + padAddress + C.RE + "   loaded? " + C.O + engine.getValue(`${this.currentDeck}`, "track_loaded") + C.RE + "   value: " + C.O + value + C.RE + "   page: " + C.O + LaunchpadProMK3.currentPage + C.RE + ")", C.RE, 1); }
         // check the deck is loaded with a track, that the page is right, that it's a button press not release
         //if (engine.getValue(`${this.currentDeck}`,"track_loaded") !== 1 || value === 0) { return; }
@@ -3265,7 +3276,7 @@ LaunchpadProMK3.Deck = function (deckNum) {
           }
         }
 
-      }), //end input handler
+      }) : undefined, //end input handler
 
       // how the lights of pads managed this way are changed
       sendRGB: function (color_obj) {
@@ -3314,6 +3325,25 @@ LaunchpadProMK3.Deck = function (deckNum) {
 
       }
     }); //end of makeConnection
+
+    // repaint when the hotcue color changes (e.g. recolored in the GUI) - the
+    // neutered ComponentsJS output used to cover this. color changes are rare,
+    // so a full bank-aware repaint of the deck is cheap enough and always correct
+    engine.makeConnection(channel, "hotcue_" + hotcueNum + "_color", (value) => {
+      if (LaunchpadProMK3.currentPage === 0) {
+        const deckBank = LaunchpadProMK3.getDeckBank(deckNum);
+        const currentBankStart = (deckBank - 1) * LaunchpadProMK3.totalDeckHotcuePadsShown + 1;
+        const currentBankEnd = deckBank * LaunchpadProMK3.totalDeckHotcuePadsShown;
+        if (hotcueNum >= currentBankStart && hotcueNum <= currentBankEnd) {
+          LaunchpadProMK3.updateHotcueLights(deckNum);
+        }
+      } else if (LaunchpadProMK3.currentPage === 1) {
+        const selectedDeck = LaunchpadProMK3.oneDeckCurrent || 1;
+        if (deckNum === selectedDeck) {
+          LaunchpadProMK3.setupSelectedDeckHotcues(selectedDeck);
+        }
+      }
+    }); //end of color makeConnection
   };
   LOG.debug("Deck(" + C.O + deckNum + C.R + ") ### ending mainpads init", 0, 1, null, C.R);
   ////MARK: DECK SIDE PAD INIT
