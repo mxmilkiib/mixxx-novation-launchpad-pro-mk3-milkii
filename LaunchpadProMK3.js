@@ -680,6 +680,7 @@ const TIMING = {
   LOOP_VERIFY_DELAY: 80,    // ms - delay before verifying loop state
   HOTCUE_UPDATE_DELAY: 50,  // ms - delay for hotcue page refresh
   HOTCUE_SEQUENCE_DELAY: 100,  // ms - delay between hotcue creations (mixxx control processing time)
+  HOTCUE_OVERLAP_TOLERANCE_MS: 100,  // ms - maximum position offset treated as the same hotcue
   LED_PULSE_DURATION: 120,  // ms - duration of LED pulse animations
   ANIMATION_SPEED_HOLD_STEP: 180,  // ms - interval for held animation speed button
   
@@ -5842,11 +5843,11 @@ LaunchpadProMK3.getHotcueLabel = function(group, hotcueNumber) {
  * helper function to check if a number is close to any value in an array
  * @param {Array<number>} array - array of numbers to check against
  * @param {number} num - number to check
- * @param {number} [precision=2] - decimal precision for comparison
+ * @param {number} tolerance - maximum absolute difference for a match
  * @returns {boolean} true if close match found
  */
-function isCloseEnough(array, num, precision = 2) {
-  return array.some(n => Math.abs(n - num) < Math.pow(10, -precision));
+function isCloseEnough(array, num, tolerance) {
+  return array.some(n => Math.abs(n - num) <= tolerance);
 }
 /**
  * create 6 leadup + drop + 1 outro hotcues for DJ mixing (8 total)
@@ -5881,6 +5882,9 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
   LaunchpadProMK3.lastHotcueCreationTime = now;
   // how long is the track in samples?
   const samplesTotal = engine.getValue(group, "track_samples");
+  const duration = engine.getValue(group, "duration");
+  const samplesPerSecond = duration > 0 ? samplesTotal / duration : 0;
+  const hotcueOverlapToleranceSamples = samplesPerSecond * TIMING.HOTCUE_OVERLAP_TOLERANCE_MS / TIMING.MS_TO_SECONDS;
   const hotcuePositions = [];
   // get the first twenty hotcue positions, store in an array
   for (let h = 0; h <= 35; h++) {
@@ -5972,7 +5976,7 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
         const samplesNow = samplesTotal * playPosition;
         LOG.debug("createLeadupDropHotcues: samplesNow " + C.O + samplesNow);
         // has this sample position got a hotcue already?
-        if (!isCloseEnough(hotcuePositions, samplesNow, 3)) {
+        if (!isCloseEnough(hotcuePositions, samplesNow, hotcueOverlapToleranceSamples)) {
           const hotcueSpace = hotcuePositions.findIndex((hotcueSpaceFree) => hotcueSpaceFree === -1);
           LOG.debug("createLeadupDropHotcues: hotcueSpace " + C.O + hotcueSpace);
           // if there is no hotcue space then give up
