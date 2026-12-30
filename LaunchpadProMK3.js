@@ -2909,12 +2909,13 @@ LaunchpadProMK3.Deck = function (deckNum) {
   LOG.debug("Deck(" + C.O + deckNum + C.G + ") ### start hotcue pads init", 1, 0, null, C.G);
 
 
-  channel = "[Channel" + deckNum + "]";
+  // Channel group string for this deck, captured per-deck by constructor closures
+  const channel = "[Channel" + deckNum + "]";
 
   // Create hotcue buttons for all 36 hotcues (3 banks)
   // MARK: Deck main pad init
   for (let i = 1; i <= LaunchpadProMK3.totalDeckHotcueButtons; i += 1) {
-    color_obj = "";
+    const color_obj = "";
     this.i = i;
     // Calculate pad address: only 16 physical pads, so map both banks to same pads
     let padGridIndex = (i - 1) % LaunchpadProMK3.totalDeckHotcuePadsShown; // 0-15 for display grid
