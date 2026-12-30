@@ -1835,6 +1835,8 @@ LaunchpadProMK3.setupRow0BankB = function () {
  */
 LaunchpadProMK3.handleRow0BankB = function(padIndex, value) {
   try {
+    // altalt pages own row0 pads 2-7 for animation controls; only 0/1 (cue, play) keep Bank B behaviour there
+    if ((LaunchpadProMK3.currentPage === 8 || LaunchpadProMK3.currentPage === 9) && padIndex >= 2) return;
     const selectedDeck = LaunchpadProMK3.oneDeckCurrent || 1;
     const deckChannel = `[Channel${selectedDeck}]`;
     
@@ -2746,6 +2748,8 @@ LaunchpadProMK3.initMidiHandlers = function () {
 
   // Hotcue color switching controls
   midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.hotcueColorSwitchPrev, (channel, control, value, status, group) => {
+    // altalt pages own row0 pads 2-7 for animation controls
+    if (LaunchpadProMK3.currentPage === 8 || LaunchpadProMK3.currentPage === 9) return;
     if (LaunchpadProMK3.row0BankActive === 'B') {
       LaunchpadProMK3.handleRow0BankB(2, value);
       return;
@@ -2760,6 +2764,8 @@ LaunchpadProMK3.initMidiHandlers = function () {
     }
   });
   midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.hotcueColorSwitchNext, (channel, control, value, status, group) => {
+    // altalt pages own row0 pads 2-7 for animation controls
+    if (LaunchpadProMK3.currentPage === 8 || LaunchpadProMK3.currentPage === 9) return;
     if (LaunchpadProMK3.row0BankActive === 'B') {
       LaunchpadProMK3.handleRow0BankB(3, value);
       return;
@@ -2779,6 +2785,8 @@ LaunchpadProMK3.initMidiHandlers = function () {
   LaunchpadProMK3.sendRGB(LaunchpadProMK3.buttons.hotcueColorSwitchNext, ...COLORS.RGB.HOTCUE_NEXT); // next = green
   // Toggle all effects (row0 pad 8)
   midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.allEffectsEnabled, (channel, control, value, status, group) => {
+    // altalt pages own row0 pads 2-7 for animation controls
+    if (LaunchpadProMK3.currentPage === 8 || LaunchpadProMK3.currentPage === 9) return;
     if (LaunchpadProMK3.row0BankActive === 'B') {
       LaunchpadProMK3.handleRow0BankB(7, value);
       return;
@@ -2865,6 +2873,10 @@ LaunchpadProMK3.initMidiHandlers = function () {
   // stable one-deck sidepad handlers (loop move/resize/markers) - registered once,
   // they self-dispatch on currentPage and resolve the deck dynamically at press time
   LaunchpadProMK3.setupOneDeckSidepadHandlers();
+
+  // stable animation page row0 handlers - registered once, they self-dispatch on
+  // currentPage 8/9 so there is no need to rebind them per page entry
+  LaunchpadProMK3.bindAnimationRow0Controls();
 
 };
 
@@ -4124,6 +4136,14 @@ LaunchpadProMK3.page9Handler = function() {
 // shift: auto-cycle controls with different colors
 LaunchpadProMK3.bindAnimationRow0Controls = function () {
   if (!LaunchpadProMK3.row0) return;
+  // handlers self-dispatch on currentPage 8/9, so they only need registering once.
+  // repeat calls (per page entry) just repaint the row
+  if (LaunchpadProMK3._animationRow0HandlersAttached) {
+    if (LaunchpadProMK3.currentPage === 8 || LaunchpadProMK3.currentPage === 9) {
+      LaunchpadProMK3.paintAnimationRow0(LaunchpadProMK3.shiftHeld);
+    }
+    return;
+  }
   const r0 = LaunchpadProMK3.row0;
   
   // helper to refresh row0 colors
@@ -4232,6 +4252,7 @@ LaunchpadProMK3.bindAnimationRow0Controls = function () {
   
   // store cleanup function for page exit
   LaunchpadProMK3._animationRow0Cleanup = refreshRow0Colors;
+  LaunchpadProMK3._animationRow0HandlersAttached = true;
 };
 
 
@@ -4323,53 +4344,34 @@ LaunchpadProMK3.paintAnimationRow0 = function(shiftMode) {
  * @returns {void}
  */
 LaunchpadProMK3.clearPageMidiHandlers = function () {
-  LOG.debug("clearPageMidiHandlers: Clearing all pad MIDI handlers", C.G);
-  
-  // Instead of removing handlers (which isn't supported), we overwrite them with empty functions
-  // This effectively disables the previous handlers when switching pages
-  const emptyHandler = function () { /* no-op */ };
-  
-  // Clear handlers for all deck pads - both Note On (0x90) and Control Change (0xB0) messages
-  for (let deck = 1; deck <= LaunchpadProMK3.totalDecks; deck += 1) {
-    // Graceful degradation: if deck doesn't exist, skip it
-    const deckObj = LaunchpadProMK3.decks[deck];
-    if (!deckObj) {
-      continue;
-    }
-    
-    // Graceful degradation: if pads array doesn't exist, skip this deck
-    const pads = deckObj.pads || [];
-    
-    for (let i = 0; i < pads.length; i++) {
-      // Graceful degradation: skip invalid pad addresses
-      const padAddress = pads[i];
-      if (!padAddress) {
-        continue;
-      }
-      
-      // Overwrite with empty handlers for both message types
-      midi.makeInputHandler(MIDI.NOTE_ON, padAddress, emptyHandler); // Note On
-      midi.makeInputHandler(MIDI.CONTROL_CHANGE, padAddress, emptyHandler); // Control Change
-    }
-  }
-  
-  // Also clear handlers for sidepads for both message types
-  // Graceful degradation: if sidepads doesn't exist, use empty array
-  const sidepads = LaunchpadProMK3.sidepads || [];
-  
-  for (let i = 0; i < sidepads.length; i++) {
-    // Graceful degradation: skip invalid sidepad addresses
-    const sidepadAddress = sidepads[i];
-    if (!sidepadAddress) {
-      continue;
-    }
-    
-    // Overwrite with empty handlers
-    midi.makeInputHandler(MIDI.NOTE_ON, sidepadAddress, emptyHandler); // Note On
-    midi.makeInputHandler(MIDI.CONTROL_CHANGE, sidepadAddress, emptyHandler); // Control Change
-  }
-  
-  LOG.debug("clearPageMidiHandlers: Done clearing all handlers", C.G);
+  // No-op by design: input mappings in Mixxx are a multimap, so registering empty
+  // handlers never displaced the real ones - the old approach accumulated dead
+  // callbacks (160 per page switch) while the originals kept firing. makeInputHandler
+  // does return a handle with disconnect(), but this script never retained handles.
+  // All input handlers now self-dispatch on LaunchpadProMK3.currentPage instead,
+  // so there is nothing to clear when switching pages.
+  LOG.debug("clearPageMidiHandlers: no-op (handlers self-dispatch on currentPage)", C.G);
+
+  // Previous implementation kept for reference:
+  // const emptyHandler = function () { /* no-op */ };
+  // for (let deck = 1; deck <= LaunchpadProMK3.totalDecks; deck += 1) {
+  //   const deckObj = LaunchpadProMK3.decks[deck];
+  //   if (!deckObj) { continue; }
+  //   const pads = deckObj.pads || [];
+  //   for (let i = 0; i < pads.length; i++) {
+  //     const padAddress = pads[i];
+  //     if (!padAddress) { continue; }
+  //     midi.makeInputHandler(MIDI.NOTE_ON, padAddress, emptyHandler);
+  //     midi.makeInputHandler(MIDI.CONTROL_CHANGE, padAddress, emptyHandler);
+  //   }
+  // }
+  // const sidepads = LaunchpadProMK3.sidepads || [];
+  // for (let i = 0; i < sidepads.length; i++) {
+  //   const sidepadAddress = sidepads[i];
+  //   if (!sidepadAddress) { continue; }
+  //   midi.makeInputHandler(MIDI.NOTE_ON, sidepadAddress, emptyHandler);
+  //   midi.makeInputHandler(MIDI.CONTROL_CHANGE, sidepadAddress, emptyHandler);
+  // }
 };
 
 
@@ -5485,6 +5487,11 @@ LaunchpadProMK3.selectPage = function (page) {
     LOG.debug("selectPage: page !== 0, cleaning up beat connections", C.R);
     // Clean up any existing beat connections
     LaunchpadProMK3.clearBeatConnections();
+  }
+  // pages 8-9: animation beat connections
+  if (page !== 8 && page !== 9 && LaunchpadProMK3.anim && typeof LaunchpadProMK3.anim.cleanupBeatConnections === "function") {
+    LOG.debug("selectPage: page !== 8 or 9, cleaning up animation beat connections", C.R);
+    LaunchpadProMK3.anim.cleanupBeatConnections();
   }
 LOG.debug("########### selectPage before if: page " + C.O + page, C.R);
   // Slip mode is controlled by dedicated toggle; no changes on page switch
