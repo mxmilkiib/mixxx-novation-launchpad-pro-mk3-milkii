@@ -113,12 +113,12 @@ LaunchpadProMK3.sidepads = [80, 70, 89, 79, 60, 50, 69, 59, ...];
 ```
 
 ### page system
-the controller operates in 10 pages (0–9). pages 0–7 are organized in four primary/alternate pairs selected from `row2`. animation pages are on 8/9 via shift + row2[3].
+the controller operates in 10 pages (0–9). pages 0–7 are organized in four primary/alternate pairs selected from `row2`. altalt pages are on 8/9 via alt + row2[1-2].
 
-- **row2[0]**: page 0 ↔ page 1
-- **row2[1]**: page 2 ↔ page 3  
-- **row2[2]**: page 4 ↔ page 5
-- **row2[3]**: page 6 ↔ page 7 (shift selects 8/9 animations)
+- **row2[1]**: page 0 ↔ page 1 (alt: altalt page 8)
+- **row2[2]**: page 2 ↔ page 3 (alt: altalt page 9)
+- **row2[3]**: page 4 ↔ page 5 (alt: altalt page 10 reserved)
+- **row2[4]**: page 6 ↔ page 7 (alt: altalt page 11 reserved)
 - **row1[4]**: slip toggle (global)  
 - **row2[5]**: undo hotcue, **row2[6]**: keep playing, **row2[7]**: split cue volume switch (unvol)
 
@@ -173,8 +173,8 @@ the controller operates in 10 pages (0–9). pages 0–7 are organized in four p
 #### page 7: loop resize
 **main grid**: resize active loop with halve/double patterns
 
-#### page 8/9: animations (aux)
-two animation/aux pages accessed by shift + row2[3]
+#### page 8/9: altalt pages (aux)
+two altalt/aux pages accessed by alt + row2[1-2]
 
 ## control mappings
 
@@ -222,10 +222,10 @@ two animation/aux pages accessed by shift + row2[3]
 | pad | function |
 |-----|----------|
 | 0   | Shift modifier | hold for alternate functions (used for animations access) |
-| 1   | toggle page 0 ↔ 1 | hotcues ↔ one-deck (Alt: page 8 animations) |
-| 2   | toggle page 2 ↔ 3 | beatjump ↔ BPM scale (Alt: page 9 animations) |
-| 3   | toggle page 4 ↔ 5 | forward loops ↔ reverse loops (Alt: page 10 reserved) |
-| 4   | toggle page 6 ↔ 7 | loop move ↔ loop resize (Alt: page 11 reserved) |
+| 1   | toggle page 0 ↔ 1 | hotcues ↔ one-deck (Alt: altalt page 8) |
+| 2   | toggle page 2 ↔ 3 | beatjump ↔ BPM scale (Alt: altalt page 9) |
+| 3   | toggle page 4 ↔ 5 | forward loops ↔ reverse loops (Alt: altalt page 10 reserved) |
+| 4   | toggle page 6 ↔ 7 | loop move ↔ loop resize (Alt: altalt page 11 reserved) |
 | 5   | undo last hotcue | - |
 | 6   | keep playing mode toggle | prevents stop-on-release |
 | 7   | split cue volume switch (unvol) | enhanced unvol system |

@@ -3,91 +3,114 @@
 
 // features available:
 // HOTCUE SYSTEM:
-// • 64 hotcue pads across 2-4 decks (color-coded by deck)
-// • 36 hotcues per deck (3 banks; banks 1–2: 1–32, bank 3: 33–36)
+// • 64 hotcue pads across 4 decks, 16 pads per deck (color-coded by deck)
+//   (two-deck mode exists in the config but is untested and unsupported:
+//    the bank math, grid slicing and input registration all assume 16 pads per deck)
+// • 36 hotcues per deck in 3 banks of 16 (bank 1: 1–16, bank 2: 17–32, bank 3: 33–36)
+//   the 16 physical pads per deck are bank-agnostic: one input handler per pad
+//   resolves the actual hotcue number from the deck's live bank state at press
+//   time, and the manual bank-aware rendering paints only the active bank
 // • individual hotcue deletion (Shift + pad)
 // • mass hotcue deletion per deck (Alt+Shift + deck button on row1)
-// • multi-hotcue creation (6 leadup + drop + 1 outro hotcues = 8 total)
-// • full undo/redo system for all hotcue operations
+// • multi-hotcue creation (6 leadup + drop + 1 outro = 8 total)
+// • full undo/redo for all hotcue operations: typed operation history
+//   (create/delete/clearall/createmulti) capturing position+color+label before
+//   destruction; restore recreates the cue then moves it to the exact sample
+//   position via the writable hotcue_X_position control, so redo is exact.
+//   clearall is atomic - one undo restores the whole deck. stacks capped at 32
 // • keep playing mode (hotcues don't stop playback on release)
 // • hotcue sequence uses script.triggerControl for beatjumps and restores original play position
 //
-// PAGE SYSTEM (12 pages total, 10 currently active):
-// • page 0: hotcues; sidepads = intro/outro markers per deck (intro start/end, outro start/end)
-// • page 1: one-deck mixed controls — rows 1–4 loops, rows 5–6 beatjump, rows 7–8 hotcues; sidepads: left column loop move, right column loop resize
-// • page 2: beatjump controls (1–128 beats, backward/forward) with tempo-synced flashing
-// • page 3: BPM scaling & tempo correction with visual feedback
-// • page 4: forward loop controls (beatloop vs beatlooproll selectable)
-// • page 5: reverse loop controls (reverse roll/loop)
-// • page 6: loop move (move loop by 1–128 beats)
-// • page 7: loop resize (halve/double across columns)
-// • page 8: animation page 1 (Alt + row2[1], the page 0↔1 button)
-// • page 9: animation page 2 (Alt + row2[2], the page 2↔3 button)
-// • page 10: reserved for future use (Alt + row2[3], the page 4↔5 button)
-// • page 11: reserved for future use (Alt + row2[4], the page 6↔7 button)
+// PAGE SYSTEM (12 pages; 10 active):
+// • page  0: hotcues; sidepads = intro/outro markers per deck (intro start/end, outro start/end)
+// • page  1: one-deck mixed controls — rows 1–4 loops, rows 5–6 beatjump, rows 7–8 hotcues
+//            sidepads: left column = loop move, right column = loop resize
+// • page  2: beatjump controls (1–128 beats, backward/forward) with tempo-synced flashing
+// • page  3: BPM scaling & tempo correction with visual feedback
+// • page  4: forward loop controls (beatloop vs beatlooproll selectable)
+// • page  5: reverse loop controls (reverse roll/loop)
+// • page  6: loop move (move loop by 1–128 beats)
+// • page  7: loop resize (halve/double across columns)
+// • page  8: altalt animation page 1 (Alt + row2[1], the page 0↔1 button)
+//            beat-driven visuals: rings/diag/checker/lattice styles
+// • page  9: altalt animation page 2 (Alt + row2[2], the page 2↔3 button)
+//            beat-driven visuals: spiral/rider/radial/vortex styles
+// • page 10: reserved (no function)
+// • page 11: reserved (no function)
 //
 // CONTROL BUTTONS:
 // • top left pad: row0 bank toggle (bank a ↔ bank b)
 // • row0 - bank a (default):
 //   - pads 0–1 (row0[0-1]): brightness control (Shift = cycle all hotcue banks)
 //   - pads 2–3 (row0[2-3]): hotcue color switching
-//   - pad 4 (row0[4]): selected deck swatch color
+//   - pad 4   (row0[4]):    selected deck swatch color
 //   - pads 5–6 (row0[5-6]): loop mode switches (exit-on-release toggle; roll vs set)
-//   - pad 7 (row0[7]): effects toggle / clear-all modifier
+//   - pad 7   (row0[7]):    effects toggle / clear-all modifier
 // • row0 - bank b (deck controls for selected deck):
-//   - pad 0 (row0[0]): cue (momentary)
-//   - pad 1 (row0[1]): play/pause
-//   - pad 2 (row0[2]): beats translate half
-//   - pad 3 (row0[3]): undo seek
-//   - pad 4 (row0[4]): redo seek
-//   - pad 5 (row0[5]): load selected track
+//   - pad 0   (row0[0]):    cue (momentary)
+//   - pad 1   (row0[1]):    play/pause
+//   - pad 2   (row0[2]):    beats translate half
+//   - pad 3   (row0[3]):    undo seek
+//   - pad 4   (row0[4]):    redo seek
+//   - pad 5   (row0[5]):    load selected track
 //   - pads 6–7 (row0[6-7]): library selection up/down
-// • row1
-//   - pad 0 (row1[0]): Alt modifier (with Shift + deck pad: clear all hotcues; also access pages 8-11)
-//   - pads 1–4 (row1[1-4]): on page 0 deck select (no Shift), Shift = multi-hotcue create; on page 1 these select the deck being controlled
-//   - pad 5 (row1[5]): redo hotcue
-//   - pad 6 (row1[6]): slip toggle (global)
-//   - pad 7 (row1[7]): split cue toggle
-// • row2
-//   - pad 0 (row2[0]): Shift modifier
-//   - pads 1–4 (row2[1-4]): page selection (toggle pages 0↔1, 2↔3, 4↔5, 6↔7; Alt held = pages 8-11)
-//   - pad 5 (row2[5]): undo hotcue
-//   - pad 6 (row2[6]): keep playing mode
-//   - pad 7 (row2[7]): split cue volume switch
-// • sidepads
+// • row1:
+//   - pad 0   (row1[0]):    Alt modifier (Shift + deck pad = clear all hotcues; Alt = altalt pages 8–11)
+//   - pads 1–4 (row1[1-4]): page 0: deck select / Shift = multi-hotcue create
+//                            page 1: select deck being controlled
+//   - pad 5   (row1[5]):    redo hotcue
+//   - pad 6   (row1[6]):    slip toggle (global)
+//   - pad 7   (row1[7]):    split cue toggle
+// • row2:
+//   - pad 0   (row2[0]):    Shift modifier
+//   - pads 1–4 (row2[1-4]): page selection (0↔1, 2↔3, 4↔5, 6↔7; Alt = altalt pages 8–11)
+//   - pad 5   (row2[5]):    undo hotcue
+//   - pad 6   (row2[6]):    keep playing mode toggle
+//   - pad 7   (row2[7]):    split cue volume switch
+// • sidepads:
 //   - page 0: per-deck intro/outro markers (4 per deck: intro start/end, outro start/end)
 //   - page 1: left column = loop move; right column = loop resize
 //
 // VISUAL SYSTEM:
 // • RGB LED control with brightness scaling
 // • deck color coding (blue, yellow, magenta, green)
-// • beat-synchronized flashing for beatjump pads (pages 1 & 2)
+// • beat-synchronized flashing for beatjump pads (pages 1 & 2) and loop pages (4 & 5)
 // • gradient generation for visual organization
 // • bank indicators and hotcue presence feedback
+// • animation pages (8–9): beat-driven rendering synchronized to the playing
+//   deck (12 steps per beat), with hue cycling, speed control, 8 variants per
+//   style, pulse mode and hands-off auto-cycling
 //
 // AUDIO ROUTING:
-// • split cue system (independent headphone cueing)
+// • split cue system (independent headphone cueing) with volume variant
 // • deck selection and focus controls
 // • intro/outro marker system on sidepads (4 markers per deck)
 //
 // HARDWARE INTERFACE:
-// • 8x8 main grid (64 pads) + 16 sidepads + 25 control buttons (1 bank toggle + 8 row0 + 8 row1 + 8 row2)
+// • 8x8 main grid (64 pads) + 16 sidepads + 25 control buttons
+//   (1 bank toggle + 8 row0 + 8 row1 + 8 row2)
 // • automatic mode switching (DAW → Programmer mode)
 // • SysEx messaging for RGB control
 // • configurable deck order and colors
 //
 // RUNTIME MANAGEMENT:
+// • stable input dispatch: every physical pad's MIDI handler is registered once
+//   at init and self-dispatches on the current page at press time - there is no
+//   per-page rebinding (input mappings in Mixxx are a multimap and the old design
+//   never disconnected the handles makeInputHandler returns, so duplicate
+//   callbacks accumulated on every page switch)
 // • per-deck hotcue sequence timers with global cancel function
 // • robust cleanup on page changes and shutdown (timers, engine connections, MIDI handlers)
 // • beatjump and sidepad beat flashing connections are disconnected when not needed
+// • unified LOG system (levels: OFF/ERROR/WARN/INFO/DEBUG/TRACE) with per-category overrides
 
 /// todo
-// verify no lingering timers/connections after page switches or shutdown; test hotcue sequence creation and undo/redo
-// fix star up/down
 // sort_hotcues, sort_hotcues_remove_offsets
 // literary programming comments
 // finish one deck page with multiple controls
-// make this truly 2 deck compatible
+// make this truly 2 deck compatible (currently gated as unsupported: bank math,
+//   grid slicing, loop move/resize page columns and input registration all
+//   assume 16 pads per deck - see initVars warning)
 // make a two deck page
 // make deck order truly free
 // normalise variable names across functions
@@ -98,6 +121,10 @@
 // [done 2025-08-23] Refactor createLeadupDropHotcues to use script.triggerControl and restore position
 // [done 2025-08-23] Cleanup selectPage + shutdown: timers, engine connections, MIDI handlers
 // [done] clear all hotcues functionality with undo support
+// [done] verify no lingering timers/connections after page switches or shutdown - harness-enforced invariant
+// [done] fix star up/down
+// [done] rebuild hotcue undo/redo as typed operation history with exact position/color/label restore
+// [done] stable input dispatch: handlers registered once at init, self-dispatching by page (no per-page rebinding)
 
 /*
  * SCRIPT STRUCTURE OUTLINE
@@ -129,7 +156,8 @@
  *     • hexToRGB(): converts hex to RGB values
  *     • clearMain(): clears main grid
  *     • clearAll(): clears all pads and LEDs
- *     • clearPageMidiHandlers(): clears page-specific MIDI handlers
+ *     • clearPageMidiHandlers(): legacy no-op retained for call-site compatibility
+ *       (input handlers are registered once at init and self-dispatch by page)
  * 
  *   - page management functions
  *     • selectPage(): switches between different controller pages
@@ -200,8 +228,8 @@
  *     • cleanupSidepadBeatFlashing(): cleans up sidepad beat connections
  * 
  *   - animation system functions
- *     • page8Handler(): handles animation page 8
- *     • page9Handler(): handles animation page 9
+ *     • page8Handler(): handles altalt page 8
+ *     • page9Handler(): handles altalt page 9
  *     • bindAnimationRow0Controls(): binds animation control row
  *     • toggleAutoCycle(): toggles automatic parameter cycling
  *     • cycleInterval(): cycles through beat intervals (4/8/16/32)
@@ -516,7 +544,7 @@ const COLORS = {
     BANK_TOGGLE_A: [40, 20, 60],
     BANK_TOGGLE_B: [127, 60, 127],
     
-    // animation page controls (non-shift)
+    // altalt page controls (non-shift)
     ANIM_HUE_DEC: [80, 0, 80],
     ANIM_HUE_INC: [120, 0, 120],
     ANIM_SPEED_DEC: [45, 11, 11],
@@ -525,7 +553,7 @@ const COLORS = {
     ANIM_AUTO_HUE_OFF: [0, 20, 0],
     ANIM_NEXT_STYLE: [120, 80, 0],
     
-    // animation page controls (shift)
+    // altalt page controls (shift)
     ANIM_VARIANT_PREV: [80, 80, 0],
     ANIM_VARIANT_NEXT: [120, 120, 0],
     
@@ -1246,19 +1274,48 @@ LaunchpadProMK3.initVars = function () {
   // null means no hotcue used yet; consumers fall back to Channel1
   LaunchpadProMK3.lastHotcueChannel = null
 
-  // playposition undo/redo system
-  // track playposition history per deck (max 16 entries)
+  // ============================================================================
+  // PLAYPOSITION UNDO/REDO SYSTEM
+  // ============================================================================
+  // circular buffer with index tracking for temporal navigation of playhead
+  //
+  // data structure: per-deck arrays with floating point playposition values (0.0-1.0)
+  //   playposHistory[deckNum] = [pos1, pos2, pos3, ...] (max 16 entries)
+  //   playposHistoryIndex[deckNum] = current position in history array
+  //
+  // automatic recording triggers:
+  //   - play state change (play/pause)
+  //   - cue button press
+  //   - hotcue activation
+  //   - manual seek detection (polling)
+  //
+  // operation flow:
+  //   record → append to history, update index to latest
+  //   undo → decrement index, seek to history[index-1]
+  //   redo → increment index, seek to history[index+1]
+  //   new record after undo → truncate future entries, append new position
+  //
+  // edge cases:
+  //   - duplicate positions filtered (< 0.001 difference)
+  //   - history limited to 16 entries (oldest dropped when full)
+  //   - undo at start of history → no-op
+  //   - redo at end of history → no-op
+  //   - manual seek while at middle of history → truncates redo buffer
+  // ============================================================================
+
+  // playposition history per deck (array of normalized positions 0.0-1.0)
   LaunchpadProMK3.playposHistory = {
     1: [], 2: [], 3: [], 4: []
   };
-  // track current position in history for redo
+  // current index in history array for each deck
   LaunchpadProMK3.playposHistoryIndex = {
     1: -1, 2: -1, 3: -1, 4: -1
   };
-  // track last known position for seek detection
+  // last known position for manual seek detection
   LaunchpadProMK3.lastKnownPlaypos = {
     1: 0, 2: 0, 3: 0, 4: 0
   };
+  // timestamp of last position check for seek detection throttling
   LaunchpadProMK3.lastPlayposCheckTime = {
     1: 0, 2: 0, 3: 0, 4: 0
   };
@@ -1533,9 +1590,35 @@ LaunchpadProMK3.initExtras = function () {
   LaunchpadProMK3.updateSlipStateFromEngine();
 
 
-  // Page button toggle handler for row2 (pads 2-5)
-  // normal press: toggles between primary and alt pages
-  // alt held + press: overrides to access pages 8-11
+  // ============================================================================
+  // PAGE BUTTON TOGGLE SYSTEM
+  // ============================================================================
+  // three-way page selection logic: primary ↔ alt toggle vs alt-held override
+  //
+  // physical mapping (row2 pads 1-4):
+  //   row2[1] → pages 0↔1  (alt-held → page 8)
+  //   row2[2] → pages 2↔3  (alt-held → page 9)
+  //   row2[3] → pages 4↔5  (alt-held → page 10)
+  //   row2[4] → pages 6↔7  (alt-held → page 11)
+  //
+  // state machine behavior:
+  //   [normal press, on primary page]   → switch to alt page
+  //   [normal press, on alt page]       → switch to primary page
+  //   [normal press, on other page]     → switch to primary page (reset)
+  //   [alt held + press, any page]      → override to altalt page (8-11)
+  //
+  // data structure (pageButtonConfig):
+  //   [{ primary: 0, alt: 1, altPage: 8 },    // button index 0
+  //    { primary: 2, alt: 3, altPage: 9 },    // button index 1
+  //    { primary: 4, alt: 5, altPage: 10 },   // button index 2
+  //    { primary: 6, alt: 7, altPage: 11 }]   // button index 3
+  //
+  // why altalt pages break the toggle pattern:
+  //   - altalt pages are auxiliary/temporary (animations, future features)
+  //   - accessed via modifier key instead of repeated presses
+  //   - prevents accidental navigation into altalt pages during performance
+  // ============================================================================
+
   LaunchpadProMK3.handlePageButtonPress = function(buttonIndex) {
     const cfg = LaunchpadProMK3.pageButtonConfig[buttonIndex];
     if (!cfg || cfg.primary === null) {
@@ -1604,7 +1687,7 @@ LaunchpadProMK3.updateRow0LoopModeSwitch = function () {
     const pads = LaunchpadProMK3.row0;
     const left = pads[5], right = pads[6];
     if (left === undefined || right === undefined) return;
-    // do not override row0 visuals on animation pages (8/9)
+    // do not override row0 visuals on altalt pages (8/9)
     if (LaunchpadProMK3.currentPage === 8 || LaunchpadProMK3.currentPage === 9) return;
     const bright = [127, 127, 127];
     const dim    = [30, 30, 30];    // mildly dark when off (loop pages)
@@ -1932,7 +2015,7 @@ LaunchpadProMK3.toggleRow0Bank = function () {
     LaunchpadProMK3.row0BankActive = (LaunchpadProMK3.row0BankActive === 'A') ? 'B' : 'A';
     LOG.debug("toggleRow0Bank: switched to Bank " + LaunchpadProMK3.row0BankActive, C.M);
     
-    // pages with dedicated row0 setups (animation pages)
+    // pages with dedicated row0 setups (altalt pages)
     const pagesWithDedicatedRow0 = [8, 9];
     const currentPage = LaunchpadProMK3.currentPage;
     
@@ -1947,7 +2030,7 @@ LaunchpadProMK3.toggleRow0Bank = function () {
       if (pagesWithDedicatedRow0.indexOf(currentPage) === -1) {
         LaunchpadProMK3.updateRow0BankA();
       } else {
-        // for animation pages, just refresh normally
+        // for altalt pages, just refresh normally
         LaunchpadProMK3.refreshCurrentPage();
       }
     }
@@ -2589,7 +2672,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
       // brighter sea green on press
       LaunchpadProMK3.sendRGB(LaunchpadProMK3.buttons.shift, ...COLORS.RGB.SHIFT_ON);
       LOG.debug("# shift on", C.G);
-      // refresh row0 colors on animation pages
+      // refresh row0 colors on altalt pages
       if (LaunchpadProMK3.currentPage === 8 || LaunchpadProMK3.currentPage === 9) {
         LaunchpadProMK3.paintAnimationRow0(true);
       }
@@ -2598,7 +2681,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
       // sea green on release
       LaunchpadProMK3.sendRGB(LaunchpadProMK3.buttons.shift, ...COLORS.RGB.SHIFT_OFF);
       LOG.debug("# shift off", C.G);
-      // refresh row0 colors on animation pages
+      // refresh row0 colors on altalt pages
       if (LaunchpadProMK3.currentPage === 8 || LaunchpadProMK3.currentPage === 9) {
         LaunchpadProMK3.paintAnimationRow0(false);
       }
@@ -3915,7 +3998,7 @@ LaunchpadProMK3.anim = {
 
 
 
-// MARK: PAGE 8 - ANIMATIONS
+// MARK: PAGE 8 - ALTALT PAGE 1
 LaunchpadProMK3.page8Handler = function() {
     // Clear any existing handlers first
     LaunchpadProMK3.clearPageMidiHandlers();
@@ -3927,14 +4010,14 @@ LaunchpadProMK3.page8Handler = function() {
       LaunchpadProMK3.anim.setupBeatConnections(); 
       LaunchpadProMK3.anim.render(0);
     }
-    // Override row0 controls on animation pages
+    // override row0 controls on altalt pages
     LaunchpadProMK3.bindAnimationRow0Controls();
     LaunchpadProMK3.lightUpRow2();
 };
 
 
 
-// MARK: PAGE 9 - ANIMATIONS (ALT SET)
+// MARK: PAGE 9 - ALTALT PAGE 2
 LaunchpadProMK3.page9Handler = function() {
     // Clear any existing handlers first
     LaunchpadProMK3.clearPageMidiHandlers();
@@ -3945,12 +4028,12 @@ LaunchpadProMK3.page9Handler = function() {
       LaunchpadProMK3.anim.setupBeatConnections(); 
       LaunchpadProMK3.anim.render(0);
     }
-    // Override row0 controls on animation pages
+    // override row0 controls on altalt pages
     LaunchpadProMK3.bindAnimationRow0Controls();
     LaunchpadProMK3.lightUpRow2();
 };
 
-// bind row0 controls for animation pages with shift modifier support
+// bind row0 controls for altalt pages with shift modifier support
 // normal: animation controls with specific colors
 // shift: auto-cycle controls with different colors
 LaunchpadProMK3.bindAnimationRow0Controls = function () {
@@ -4068,7 +4151,7 @@ LaunchpadProMK3.bindAnimationRow0Controls = function () {
   
   // initial paint
   refreshRow0Colors();
-  
+
   // store cleanup function for page exit
   LaunchpadProMK3._animationRow0Cleanup = refreshRow0Colors;
   LaunchpadProMK3._animationRow0HandlersAttached = true;
@@ -4078,7 +4161,7 @@ LaunchpadProMK3.bindAnimationRow0Controls = function () {
 
 
 // MARK: RESTOREROW0COLORS()
-// restore original row0 colors when leaving animation pages
+// restore original row0 colors when leaving altalt pages
 LaunchpadProMK3.restoreRow0Colors = function() {
   if (!LaunchpadProMK3.row0) return;
   
@@ -4541,21 +4624,54 @@ LaunchpadProMK3.trackWithIntroOutro = function (value, deckNum, padAddress) {
   }
 };
 
-/**
- * update hotcue bank indicator lights
- * controls brightness buttons (row0[0] and row0[1]) to show bank status
- * @returns {void}
- */
+// ============================================================================
+// HOTCUE BANK INDICATOR SYSTEM
+// ============================================================================
+// visual feedback encoding deck bank usage patterns into two row0 leds
+//
+// physical mapping:
+//   row0[1] → bank 1 indicator (right brightness button)
+//   row0[0] → bank 2/3 indicator (left brightness button)
+//
+// color states (green palette):
+//   brightGreen (127,255,127) → all decks on this bank
+//   mediumGreen (64,127,64)   → some decks on this bank
+//   dimGreen    (32,64,32)    → no decks on this bank
+//   orangeGlow  (127,79,0)    → all decks on bank 3 (special case)
+//
+// decision table (4-deck system):
+//   bank usage       | row0[1] (bank1)  | row0[0] (bank2/3)
+//   --------------------------------------------------------
+//   all on bank 1    | brightGreen      | dimGreen
+//   all on bank 2    | dimGreen         | brightGreen
+//   all on bank 3    | orangeGlow       | orangeGlow
+//   mixed 1 + 2      | mediumGreen      | mediumGreen
+//   mixed 1 + 3      | mediumGreen      | mediumGreen (bank3 counted with bank2)
+//   mixed 2 + 3      | dimGreen         | mediumGreen
+//   all mixed        | varies           | varies
+//
+// why orange for bank 3:
+//   - bank 3 has only 4 hotcues (vs 16 for banks 1/2)
+//   - orange indicates "unusual" state requiring attention
+//   - prevents confusion with bank 1/2 brightness indicators
+//
+// visual examples:
+//   4 decks, all bank 1: [dim, BRIGHT] → user sees right led bright
+//   4 decks, all bank 2: [BRIGHT, dim] → user sees left led bright
+//   2 decks bank1, 2 bank2: [medium, medium] → both leds medium
+//   4 decks, all bank 3: [ORANGE, ORANGE] → both leds orange (unusual)
+//
+// @returns {void}
+// ============================================================================
+
 LaunchpadProMK3.updateHotcueBankLights = function () {
-  // Always paint brightness pads with the green/jade scheme regardless of page
+  // colors for different bank states
+  const dimGreen = [0x20, 0x40, 0x20];      // no decks on this bank
+  const mediumGreen = [0x40, 0x7F, 0x40];   // some decks on this bank
+  const brightGreen = [0x7F, 0xFF, 0x7F];   // all decks on this bank
+  const orangeGlow = [0x7F, 0x4F, 0x00];    // all decks on bank 3 (special indicator)
   
-  // Colors for different bank states
-  const dimGreen = [0x20, 0x40, 0x20];      // Very dim - bank not in use
-  const mediumGreen = [0x40, 0x7F, 0x40];   // Medium - some decks using this bank
-  const brightGreen = [0x7F, 0xFF, 0x7F];   // Bright - all decks using this bank
-  const orangeGlow = [0x7F, 0x4F, 0x00];    // Orange - mixed bank usage
-  
-  // Count how many decks are using each bank
+  // count how many decks are using each bank
   let bank1Count = 0, bank2Count = 0, bank3Count = 0;
   for (let deck = 1; deck <= LaunchpadProMK3.totalDecks; deck++) {
     const deckBank = LaunchpadProMK3.getDeckBank(deck);
@@ -4567,25 +4683,26 @@ LaunchpadProMK3.updateHotcueBankLights = function () {
   const totalDecks = LaunchpadProMK3.totalDecks;
   let bank1Color, bank2Color;
   
-  // Determine colors based on usage patterns
+  // determine colors based on usage patterns
   if (bank1Count === totalDecks) {
-    // All decks on bank 1
+    // all decks on bank 1 → bright bank1, dim bank2
     bank1Color = brightGreen;
     bank2Color = dimGreen;
   } else if (bank2Count === totalDecks) {
-    // All decks on bank 2
+    // all decks on bank 2 → dim bank1, bright bank2
     bank1Color = dimGreen;
     bank2Color = brightGreen;
   } else if (bank3Count === totalDecks) {
-    // All decks on bank 3 - show mixed orange on both
+    // all decks on bank 3 → orange glow both (special case)
     bank1Color = orangeGlow;
     bank2Color = orangeGlow;
   } else {
-    // Mixed usage - show proportional brightness
+    // mixed usage → proportional brightness
     bank1Color = bank1Count > 0 ? mediumGreen : dimGreen;
     bank2Color = (bank2Count + bank3Count) > 0 ? mediumGreen : dimGreen;
   }
   
+  // set led colors (note: row0[0] = bank2/3, row0[1] = bank1)
   LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[0], bank2Color);
   LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[1], bank1Color);
   
@@ -4695,6 +4812,49 @@ LaunchpadProMK3.sidepadDeckColour = function (d) {
 // MARK: COLOR AND GRADIENT FUNCTIONS
 // ============================================================================
 // complex gradient generation, hsl conversion, and visual effects
+//
+// GRADIENT SYSTEM ARCHITECTURE:
+//
+// purpose: create smooth color transitions across pad arrays for visual organization
+//
+// coordinate spaces:
+//   RGB (0-255, 0-255, 0-255) → device color space, sent to hardware
+//   HSL (0-360°, 0-1, 0-1)    → perceptual color space, used for hue manipulation
+//   HEX (0xRRGGBB)            → storage format for deck colors
+//
+// gradient types:
+//   linear gradient: smooth transition from color A to color B across N pads
+//     example: red → yellow over 8 pads
+//     calculation: interpolate each rgb channel independently
+//
+//   split gradient: two separate gradients meeting in middle
+//     example: red→deck_color (left 8 pads), purple→deck_color (right 8 pads)
+//     used to: visually separate left/right halves or different control groups
+//
+// typical gradient application (page 0 hotcues):
+//   left half:  red (127,20,20)    → deck color (varies per deck)
+//   right half: blue/purple (20,20,127) → deck color (varies per deck)
+//   result: distinctive left/right visual separation
+//
+// color manipulation operations:
+//   darkenRGBColour(rgb, factor): multiply all channels by factor (0.0-1.0)
+//     used for: unloaded tracks, dimmed pads, flash effects
+//   hexToRGB(hex): convert 0xRRGGBB to [r,g,b] array
+//   rgbToHex(r,g,b): convert [r,g,b] array to 0xRRGGBB
+//   hslToRgb(h,s,l): convert hue/saturation/lightness to rgb
+//     used for: animation hue shifts
+//
+// visual organization strategy:
+//   - deck color as endpoint unifies visual identity
+//   - gradient start colors distinguish function groups
+//   - dimming indicates state (unloaded, inactive, not-in-use)
+//   - split gradients separate opposing functions (back/fwd, dec/inc)
+//
+// performance considerations:
+//   - gradients pre-calculated once per page paint
+//   - colors cached in arrays, not recalculated per-pad
+//   - sysex batching for efficient led updates
+// ============================================================================
 
 
 
@@ -5252,7 +5412,50 @@ LaunchpadProMK3.shutdown = function () {
 
 
 
-//// Page functions
+// ============================================================================
+// PAGE TRANSITION AND CLEANUP SYSTEM
+// ============================================================================
+// choreographed resource cleanup to prevent memory leaks and orphaned callbacks
+//
+// cleanup dependency hierarchy:
+//   1. timers (hotcue sequences, loop verification)
+//   2. midi handlers (page-specific button mappings)
+//   3. engine connections (beat_active, play, loop_enabled, etc.)
+//   4. visual state (leds, row indicators)
+//
+// why order matters:
+//   - timers may reference connections → cancel timers first
+//   - midi handlers may trigger connections → clear handlers before disconnecting
+//   - connections may update leds → disconnect before led clearing
+//   - premature led clearing causes visual glitches during transition
+//
+// conditional cleanup (performance optimization):
+//   only disconnect connections used by previous page
+//   prevents unnecessary disconnection/reconnection cycles
+//   example: leaving page 3 → only cleanup scaled beat connections
+//            leaving page 2 → only cleanup beatjump flashing
+//
+// cleanup map (page → connections):
+//   page 0: page0 sidepad flashing, beat connections for intro/outro
+//   page 1: one-deck loop flashing, beatjump flashing
+//   page 2: beatjump flashing, sidepad beat flashing
+//   page 3: scaled beat connections, sidepad beat flashing
+//   page 4: loop pages flashing
+//   page 5: loop pages flashing
+//
+// common failure modes if cleanup skipped:
+//   - orphaned timers continue firing → wrong page receives callbacks
+//   - duplicate connections → multiple callbacks per event, led flickering
+//   - memory leak → connections accumulate, eventually crash mixxx
+//   - midi handler conflicts → button presses trigger wrong actions
+//   - visual artifacts → leds update for wrong page context
+//
+// graceful degradation:
+//   all cleanup wrapped in try/catch
+//   failures logged but don't block page transition
+//   worst case: small memory leak, cleared on next transition or shutdown
+// ============================================================================
+
 /**
  * switch to a different page
  * MARK: selectPage()
@@ -5261,7 +5464,7 @@ LaunchpadProMK3.shutdown = function () {
  * @returns {void}
  */
 LaunchpadProMK3.selectPage = function (page) {
-  // find target page if none provided
+  // determine target page
   LOG.debug(() => "selectPage(" + C.O + page + C.G + ")", 25, 0, null, C.G);
   if (page === undefined) {
     page = (+LaunchpadProMK3.currentPage + 1) % LaunchpadProMK3.totalPages;
@@ -5271,35 +5474,50 @@ LaunchpadProMK3.selectPage = function (page) {
   LaunchpadProMK3.currentPage = page;
   LaunchpadProMK3.updateRow0SelectedDeckSwatch();
   
-  // Proactive cleanup for robust page transitions
+  // ========================================================================
+  // CLEANUP PHASE 1: timers (highest priority, may reference connections)
+  // ========================================================================
   try { LaunchpadProMK3.cancelAllHotcueSequenceTimers(); } catch (e) {}
   try { LaunchpadProMK3.cancelLoopVerifyTimer(); } catch (e) {}
+
+  // ========================================================================
+  // CLEANUP PHASE 2: midi handlers (prevent callbacks during transition)
+  // ========================================================================
   try { LaunchpadProMK3.clearPageMidiHandlers(); } catch (e) {}
+
+  // ========================================================================
+  // CLEANUP PHASE 3: engine connections (conditional by page)
+  // ========================================================================
+  // page 3: scaled beat connections for bpm/tempo control
   if (page !== 3) {
     LOG.debug("selectPage: page !== 3, cleaning up scaled beat connections", C.R);
     LaunchpadProMK3.cleanupConnectionsForAllDecks(LaunchpadProMK3.cleanupScaledBeatConnections);
   }
+  // pages 1-2: beatjump flashing connections
   if (page !== 2 && page !== 1) {
     LOG.debug("selectPage: page !== 1 or 2, cleaning up beatjump flashing", C.R);
     LaunchpadProMK3.cleanupConnectionsForAllDecks(LaunchpadProMK3.cleanupBeatjumpFlashing);
   }
+  // page 1: one-deck loop flashing
   if (page !== 1) {
     LOG.debug("selectPage: page !== 1, cleaning up loop flashing", C.R);
     LaunchpadProMK3.cleanupConnectionsForAllDecks(LaunchpadProMK3.cleanupOneDeckLoopFlashing);
   }
+  // pages 4-5: loop pages flashing
   if (page !== 4 && page !== 5) {
     LOG.debug("selectPage: page !== 4 or 5, cleaning up loop pages flashing", C.R);
     LaunchpadProMK3.cleanupConnectionsForAllDecks(LaunchpadProMK3.cleanupLoopPagesFlashing);
   }
+  // pages 2-3: sidepad beat flashing
   if (page !== 2 && page !== 3) {
     LOG.debug("selectPage: page !== 2 or 3, cleaning up sidepad beat connections", C.R);
     LaunchpadProMK3.cleanupConnectionsForAllDecks(LaunchpadProMK3.cleanupSidepadBeatFlashing);
   }
+  // page 0: page-specific sidepad flashing and beat connections
   if (page !== 0) {
     LOG.debug("selectPage: page !== 0, cleaning up page 0 sidepad flashing", C.R);
     LaunchpadProMK3.cleanupConnectionsForAllDecks(LaunchpadProMK3.cleanupPage0SidepadFlashing);
     LOG.debug("selectPage: page !== 0, cleaning up beat connections", C.R);
-    // Clean up any existing beat connections
     LaunchpadProMK3.clearBeatConnections();
   }
   // pages 8-9: animation beat connections
@@ -5327,7 +5545,7 @@ LOG.debug("########### selectPage before if: page " + C.O + page, C.R);
   // Always refresh row0 loop mode LEDs to reflect current page context
   LaunchpadProMK3.updateRow0LoopModeSwitch();
   
-  // restore row0 colors when leaving animation pages
+  // restore row0 colors when leaving altalt pages
   if (page !== 8 && page !== 9) {
     LaunchpadProMK3.restoreRow0Colors();
   }
@@ -5653,9 +5871,28 @@ LaunchpadProMK3.redoLastHotcue = function () {
 
 
 // MARK: PLAYPOSITION UNDO/REDO SYSTEM
+// (see initialization section lines ~1236-1280 for system architecture overview)
 
 /**
- * record playposition to history when play state changes
+ * record playposition to history buffer
+ *
+ * circular buffer behavior:
+ *   - max 16 entries per deck
+ *   - oldest entry dropped when buffer full
+ *   - duplicate positions filtered (< 0.001 difference)
+ *
+ * truncation on new record:
+ *   if user did undo (index < length-1), recording truncates future entries
+ *   example: history=[p1,p2,p3,p4], index=1 (at p2)
+ *            record(p5) → history=[p1,p2,p5], index=2
+ *            (p3 and p4 lost, redo no longer possible)
+ *
+ * automatic triggers:
+ *   - play state change (via engine connection in Deck constructor)
+ *   - cue button press (via row0 bank b handler)
+ *   - hotcue activation (via main pad handler)
+ *   - manual seek detection (via polling in updateSlipStateFromEngine)
+ *
  * @param {number} deckNum - deck number (1-4)
  * @returns {void}
  */
@@ -5666,7 +5903,7 @@ LaunchpadProMK3.recordPlayposition = function(deckNum) {
     const history = LaunchpadProMK3.playposHistory[deckNum];
     const currentIndex = LaunchpadProMK3.playposHistoryIndex[deckNum];
     
-    // don't record if position is the same as the last entry
+    // filter duplicate positions (< 0.001 difference)
     if (history.length > 0 && Math.abs(history[history.length - 1] - position) < 0.001) {
       return;
     }
@@ -5694,7 +5931,31 @@ LaunchpadProMK3.recordPlayposition = function(deckNum) {
 };
 
 /**
- * undo seek - go back to previous playposition
+ * undo seek - navigate backwards through playposition history
+ *
+ * buffer navigation:
+ *   history = [p0, p1, p2, p3, p4], index = 4 (at p4)
+ *   undo → index = 3, seek to p3
+ *   undo → index = 2, seek to p2
+ *   undo → index = 0, seek to p0 (oldest)
+ *   undo → no-op, already at oldest
+ *
+ * auto-record on first undo:
+ *   if index = length-1 (at newest position) AND current position differs from history
+ *   → record current position first, THEN undo to previous
+ *   example: history=[p1,p2], index=1, current=p3
+ *            undo → history=[p1,p2,p3], index=2, then seek to p2
+ *
+ * why auto-record needed:
+ *   - user may have manually seeked since last automatic record
+ *   - ensures current position not lost when undoing
+ *   - preserves continuous timeline
+ *
+ * edge cases:
+ *   - empty history → record current, return (need one more position before undo works)
+ *   - index = 0 → already at oldest, no-op
+ *   - buffer overflow during auto-record → oldest entry dropped, index adjusted
+ *
  * @param {number} deckNum - deck number (1-4)
  * @returns {void}
  */
@@ -5704,28 +5965,27 @@ LaunchpadProMK3.undoSeek = function(deckNum) {
     const history = LaunchpadProMK3.playposHistory[deckNum];
     let currentIndex = LaunchpadProMK3.playposHistoryIndex[deckNum];
     
-    // if history is empty, record current position first
+    // bootstrap: if history empty, record current position first
     if (history.length === 0) {
       LaunchpadProMK3.recordPlayposition(deckNum);
       LOG.debug("undoSeek: initialized history for deck " + deckNum + ", need at least one more position", C.Y);
       return;
     }
     
-    // if at the end of history, first record current position
+    // auto-record: if at end of history AND position changed, save current before undo
     if (currentIndex === history.length - 1) {
       const currentPos = engine.getValue(channel, "playposition");
       if (Math.abs(history[currentIndex] - currentPos) > 0.001) {
-        // current position has changed since last record, save it
         history.push(currentPos);
         if (history.length > 16) {
           history.shift();
-          currentIndex--;
+          currentIndex--;  // adjust for dropped oldest entry
         }
         currentIndex = history.length - 1;
       }
     }
     
-    // move back in history
+    // navigate: move back in history
     if (currentIndex > 0) {
       currentIndex--;
       const targetPos = history[currentIndex];
@@ -5743,7 +6003,35 @@ LaunchpadProMK3.undoSeek = function(deckNum) {
 };
 
 /**
- * redo seek - go forward to next playposition
+ * redo seek - navigate forwards through playposition history
+ *
+ * buffer navigation:
+ *   history = [p0, p1, p2, p3, p4], index = 1 (at p1, after 3× undo from p4)
+ *   redo → index = 2, seek to p2
+ *   redo → index = 3, seek to p3
+ *   redo → index = 4, seek to p4 (newest)
+ *   redo → no-op, already at newest
+ *
+ * interaction with new records:
+ *   if user records new position (via manual seek or playback change)
+ *   → history truncated at current index, future lost
+ *   → redo buffer cleared, redo becomes no-op
+ *
+ * example:
+ *   history = [p0, p1, p2, p3], index = 1 (after undo)
+ *   user manually seeks to p5
+ *   → record(p5) truncates to [p0, p1, p5], index = 2
+ *   → redo now impossible (p2, p3 lost)
+ *
+ * why this behavior:
+ *   - prevents confusing timeline where redo jumps to "future" that never happened
+ *   - matches standard undo/redo semantics (text editors, etc.)
+ *   - new action creates new timeline branch
+ *
+ * edge cases:
+ *   - empty history → no-op
+ *   - index = length-1 → already at newest, no-op
+ *
  * @param {number} deckNum - deck number (1-4)
  * @returns {void}
  */
@@ -5758,7 +6046,7 @@ LaunchpadProMK3.redoSeek = function(deckNum) {
       return;
     }
     
-    // move forward in history
+    // navigate: move forward in history
     if (currentIndex < history.length - 1) {
       currentIndex++;
       const targetPos = history[currentIndex];
@@ -7371,9 +7659,48 @@ LaunchpadProMK3.cleanupPage0SidepadFlashing = function (deckNum) {
     }
   }
 }
+// ============================================================================
+// BEAT-SYNCHRONIZED LED FLASHING SYSTEM
+// ============================================================================
+// visual tempo feedback via coordinated led flashing on beatjump/loop pads
+//
+// timing architecture:
+//   engine connection: beat_active (fires on every beat when playing)
+//   beat counter: increments on beat_active === 1
+//   flash logic: modulo arithmetic (beat % padAmount === 0)
+//   led timing: instant dim + delayed restore via engine.beginTimer
+//
+// flash pattern example (16 beats shown):
+//   beat:  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16
+//   1-beat: *  *  *  *  *  *  *  *  *  *  *  *  *  *  *  *
+//   2-beat: *     *     *     *     *     *     *     *
+//   4-beat: *           *           *           *
+//   8-beat: *                       *
+//  16-beat: *                                           **  (darker flash)
+//
+// color preservation:
+//   - original gradient colors stored per pad in beatjumpOriginalColors{}
+//   - flash = darken original by padFlashDimFactor (0.3 = 30% brightness)
+//   - 16-beat on 16-beat boundary uses darker flash (padFlashDimFactor16Beat)
+//   - restore timer ensures pads return to full brightness after flash
+//
+// coordination requirements:
+//   - beat connection: must be active when page visible
+//   - play connection: resets counter when playback stops
+//   - cleanup: both connections must disconnect on page change to prevent memory leak
+//   - order matters: disconnect beat connection before clearing counter
+//
+// edge cases:
+//   - track not loaded → no flashing
+//   - track paused → counter frozen, no flashing
+//   - page switch mid-flash → cleanup prevents orphaned timers
+//   - counter overflow → javascript handles large integers safely
+// ============================================================================
+
 /**
- * helper function to perform beatjump pad flashing logic
+ * perform led flashing for beatjump pads based on beat counter
  * MARK: performBeatjumpFlashing()
+ * called by beat_active connection on every beat
  * @param {number} deckNum - deck number (1-4)
  * @returns {void}
  */
@@ -7454,13 +7781,31 @@ LaunchpadProMK3.performBeatjumpFlashing = function(deckNum) {
 /**
  * setup beat-synchronized flashing for beatjump page
  * MARK: setupBeatjumpFlashing()
+ *
+ * creates two engine connections per deck:
+ *   1. beat_active connection → increments counter, triggers flash logic
+ *   2. play connection → resets counter on play/pause changes
+ *
+ * initialization:
+ *   - beat counter starts at 0
+ *   - original colors object created for pad color preservation
+ *   - connections stored in deck object for later cleanup
+ *
+ * connection lifecycle:
+ *   setup (page 1/2 entry) → active → cleanup (page exit)
+ *   guards prevent duplicate connections
+ *
+ * why both connections needed:
+ *   - beat_active: precise timing for flash synchronization
+ *   - play: counter reset ensures consistent visual pattern after pause/resume
+ *
  * @param {number} deckNum - deck number (1-4)
  * @returns {void}
  */
 LaunchpadProMK3.setupBeatjumpFlashing = function (deckNum) {
   LOG.debug("setupBeatjumpFlashing(" + C.O + deckNum + C.G + ")", 1, 0, null, C.G);
   
-  // only set up if not already connected
+  // guard: only set up if not already connected
   if (!LaunchpadProMK3.decks[deckNum].beatjumpBeatConnection) {
     let channel = "[Channel" + deckNum + "]";
     

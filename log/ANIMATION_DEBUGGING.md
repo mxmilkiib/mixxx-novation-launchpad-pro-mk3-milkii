@@ -1,6 +1,6 @@
 # animation system debugging guide
 
-## 🎨 testing animations (pages 8/9)
+## 🎨 testing animations (altalt pages 8/9)
 
 **date:** 2025-09-30  
 **status:** ready to test
@@ -23,9 +23,9 @@
 
 ## 🎮 how to test animations
 
-### **1. switch to animation pages:**
-- press row2 pad 7 for **page 8** (animation set A)
-- press row2 pad 8 for **page 9** (animation set B)
+### **1. switch to altalt pages:**
+- alt + row2[1] for **altalt page 8** (animation set A)
+- alt + row2[2] for **altalt page 9** (animation set B)
 
 ### **2. controls (row0):**
 - **pad 0:** brightness down

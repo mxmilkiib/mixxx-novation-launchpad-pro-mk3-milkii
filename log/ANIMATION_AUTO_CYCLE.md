@@ -1,7 +1,7 @@
 # animation auto-cycle feature
 
 ## overview
-hands-off automatic parameter cycling for animation pages (8 & 9), synchronized to music beats using powers of 2.
+hands-off automatic parameter cycling for altalt pages (8 & 9), synchronized to music beats using powers of 2.
 
 ## how it works
 - animations **already sync to beats** using `beat_distance` and `beat_active` connections
@@ -88,7 +88,7 @@ hands-off automatic parameter cycling for animation pages (8 & 9), synchronized 
 - speed is clamped in beat connection to prevent render freeze at extreme values
 
 ## color restoration
-- row0 automatically restores original colors when leaving animation pages
+- row0 automatically restores original colors when leaving altalt pages
 - original colors:
   - pad 2: red (hotcue color prev)
   - pad 3: green (hotcue color next)
