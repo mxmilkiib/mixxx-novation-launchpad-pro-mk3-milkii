@@ -638,6 +638,17 @@ test("dispatch", "one-deck sidepad loop move resolves the selected deck once", (
 // handler table, matching production where init runs once per script engine
 // ---------------------------------------------------------------------------
 
+test("invariant", "shutdown from any page converges to the permanent connection set", () => {
+  const finals = [];
+  for (const page of [0, 1, 2, 3, 8, 9]) {
+    vm.runInContext("LaunchpadProMK3.selectPage(" + page + ")", context);
+    vm.runInContext("LaunchpadProMK3.shutdown()", context);
+    finals.push(stats.engineConnectionsActive);
+  }
+  const distinct = new Set(finals);
+  assert(distinct.size === 1, "shutdown convergence differs by page: " + finals.join(", "));
+});
+
 test("smoke", "shutdown() completes without throwing", () => {
   vm.runInContext("LaunchpadProMK3.shutdown()", context);
 });
