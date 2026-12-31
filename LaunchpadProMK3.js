@@ -156,9 +156,7 @@
  *     • hexToRGB(): converts hex to RGB values
  *     • clearMain(): clears main grid
  *     • clearAll(): clears all pads and LEDs
- *     • clearPageMidiHandlers(): legacy no-op retained for call-site compatibility
- *       (input handlers are registered once at init and self-dispatch by page)
- * 
+ *
  *   - page management functions
  *     • selectPage(): switches between different controller pages
  *     • refreshCurrentPage(): refreshes current page display
@@ -3478,26 +3476,26 @@ LaunchpadProMK3.Deck = function (deckNum) {
       input: midi.makeInputHandler(0xB0, padAddress, (channel, control, value, status) => {
         if (LaunchpadProMK3.currentPage === 0) {
           if (value !== 0) {
-            channel = "[Channel" + deckNum + "]";
+            const group = "[Channel" + deckNum + "]";
             if (!LaunchpadProMK3.shiftHeld) {
-              LOG.debug("Deck(" + C.O + deckNum + C.G + ") (input): side press: deck " + C.O + deckNum + C.RE + "   channel " + C.O + channel + C.RE + "   padAddress " + C.O + padAddress + C.RE + "/" + C.O + "0x" + padAddress.toString(16).padStart(2, "0").toUpperCase() + C.RE + "   sidepadControlName: " + C.O + sidepadControlName + C.G + "activate", C.G, 1);
-              
+              LOG.debug("Deck(" + C.O + deckNum + C.G + ") (input): side press: deck " + C.O + deckNum + C.RE + "   channel " + C.O + group + C.RE + "   padAddress " + C.O + padAddress + C.RE + "/" + C.O + "0x" + padAddress.toString(16).padStart(2, "0").toUpperCase() + C.RE + "   sidepadControlName: " + C.O + sidepadControlName + C.G + "activate", C.G, 1);
+
               // Check if keep playing mode is active
               if (LaunchpadProMK3.keepPlayingMode) {
                 // Reset keep playing mode and restore yellow color
                 LaunchpadProMK3.resetKeepPlayingMode();
                 // Start playback if not already playing
-                if (engine.getValue(channel, "play") !== 1) {
-                  engine.setValue(channel, "play", 1);
+                if (engine.getValue(group, "play") !== 1) {
+                  engine.setValue(group, "play", 1);
                 }
               }
-              
-              engine.setValue(channel, `${sidepadControlName}activate`, 1);
+
+              engine.setValue(group, `${sidepadControlName}activate`, 1);
               // marker activation is not pushed to the hotcue undo stack: it is a
               // seek, not a creation, and undoing it would destroy the marker
             } else {
-              LOG.debug("Deck(" + C.O + deckNum + C.G + ") (input): side press: deck " + C.O + deckNum + C.RE + "   channel " + C.O + channel + C.RE + "   padAddress " + C.O + padAddress + C.RE + "/" + C.O + "0x" + padAddress.toString(16).padStart(2, "0").toUpperCase() + C.RE + "   sidepadControlName: " + C.O + sidepadControlName + C.G + "clear", C.G, 1);
-              engine.setValue(channel, `${sidepadControlName}clear`, 1);
+              LOG.debug("Deck(" + C.O + deckNum + C.G + ") (input): side press: deck " + C.O + deckNum + C.RE + "   channel " + C.O + group + C.RE + "   padAddress " + C.O + padAddress + C.RE + "/" + C.O + "0x" + padAddress.toString(16).padStart(2, "0").toUpperCase() + C.RE + "   sidepadControlName: " + C.O + sidepadControlName + C.G + "clear", C.G, 1);
+              engine.setValue(group, `${sidepadControlName}clear`, 1);
             };
           }
         }; //end page 0
@@ -4000,8 +3998,6 @@ LaunchpadProMK3.anim = {
 
 // MARK: PAGE 8 - ALTALT PAGE 1
 LaunchpadProMK3.page8Handler = function() {
-    // Clear any existing handlers first
-    LaunchpadProMK3.clearPageMidiHandlers();
     // Ensure grid is clear
     LaunchpadProMK3.clearMain();
     // Configure beat-driven animation engine for page 8
@@ -4019,8 +4015,6 @@ LaunchpadProMK3.page8Handler = function() {
 
 // MARK: PAGE 9 - ALTALT PAGE 2
 LaunchpadProMK3.page9Handler = function() {
-    // Clear any existing handlers first
-    LaunchpadProMK3.clearPageMidiHandlers();
     // Start animation on alt set (engine is beat-driven)
     // Reuse the same animation engine, but setPage(9) to switch the style set
     if (LaunchpadProMK3.anim && typeof LaunchpadProMK3.anim.setPage === 'function') {
@@ -4237,43 +4231,6 @@ LaunchpadProMK3.paintAnimationRow0 = function(shiftMode) {
     const pulseColor = anim.pulseMode ? [0, 120, 120] : [0, 30, 30];
     LaunchpadProMK3.sendRGB(r0[7], ...pulseColor);
   }
-};
-
-/**
- * clear all MIDI input handlers for pads when switching pages
- * MARK: clearPageMidiHandlers()
- * prevents conflicts between different page handlers
- * @returns {void}
- */
-LaunchpadProMK3.clearPageMidiHandlers = function () {
-  // No-op by design: input mappings in Mixxx are a multimap, so registering empty
-  // handlers never displaced the real ones - the old approach accumulated dead
-  // callbacks (160 per page switch) while the originals kept firing. makeInputHandler
-  // does return a handle with disconnect(), but this script never retained handles.
-  // All input handlers now self-dispatch on LaunchpadProMK3.currentPage instead,
-  // so there is nothing to clear when switching pages.
-  LOG.debug("clearPageMidiHandlers: no-op (handlers self-dispatch on currentPage)", C.G);
-
-  // Previous implementation kept for reference:
-  // const emptyHandler = function () { /* no-op */ };
-  // for (let deck = 1; deck <= LaunchpadProMK3.totalDecks; deck += 1) {
-  //   const deckObj = LaunchpadProMK3.decks[deck];
-  //   if (!deckObj) { continue; }
-  //   const pads = deckObj.pads || [];
-  //   for (let i = 0; i < pads.length; i++) {
-  //     const padAddress = pads[i];
-  //     if (!padAddress) { continue; }
-  //     midi.makeInputHandler(MIDI.NOTE_ON, padAddress, emptyHandler);
-  //     midi.makeInputHandler(MIDI.CONTROL_CHANGE, padAddress, emptyHandler);
-  //   }
-  // }
-  // const sidepads = LaunchpadProMK3.sidepads || [];
-  // for (let i = 0; i < sidepads.length; i++) {
-  //   const sidepadAddress = sidepads[i];
-  //   if (!sidepadAddress) { continue; }
-  //   midi.makeInputHandler(MIDI.NOTE_ON, sidepadAddress, emptyHandler);
-  //   midi.makeInputHandler(MIDI.CONTROL_CHANGE, sidepadAddress, emptyHandler);
-  // }
 };
 
 
@@ -5371,13 +5328,6 @@ LaunchpadProMK3.shutdown = function () {
     LOG.error("failed to clear animation beat connections: " + e);
   }
   
-  // clear MIDI input handlers to avoid lingering callbacks
-  try { 
-    LaunchpadProMK3.clearPageMidiHandlers(); 
-  } catch (e) { 
-    LOG.error("failed to clear page MIDI handlers: " + e); 
-  }
-  
   // finally clear LEDs
   try {
     LaunchpadProMK3.clearAll();
@@ -5390,37 +5340,6 @@ LaunchpadProMK3.shutdown = function () {
 
 
 
-
-
-
-
-// MARK: SELECTDECK()
-// LaunchpadProMK3.selectDeck = function (deckNum) {
-//   DEBUG("selectDeck: deckNum " + C.O + deckNum + C.RE, C.G, 2)
-//   LaunchpadProMK3.sleep(50);
-//   // remember selection
-//   LaunchpadProMK3.selectedDeck = deckNum
-//   Object.entries(LaunchpadProMK3.deck.config).forEach((d) => {
-//     let deckRgb = LaunchpadProMK3.hexToRGB(d[1].colour);
-//     DEBUG("selectDeck: " + C.RE + "d " + C.O + JSON.stringify(d) + C.RE + "   deckNum " + C.O + deckRgb + C.RE + "   colour " + C.O + "#" + d[1].colour.toString(16) + C.RE + "   deckRgb " + C.O + deckRgb + C.RE + "   deck order " + C.O + d[1].order + C.RE + "/" + C.O + LaunchpadProMK3.totalDecks, C.O);
-//     if (+d[0] !== deckNum) {
-//       deckRgb = LaunchpadProMK3.darkenRGBColour(deckRgb, LaunchpadProMK3.deckUnloadedDimscale);
-//     }
-//     LaunchpadProMK3.sendRGB(100 + d[1].order, deckRgb);
-//     if (+d[0] === deckNum) {
-//       // LaunchpadProMK3.sendRGB(hotcueCreationButton, deckRgb);
-//     }
-//   });
-//   if (LaunchpadProMK3.currentPage === 6) {
-//     LaunchpadProMK3.updateOneDeckPage()
-//   }
-// };
-
-
-
-
-
-
 // ============================================================================
 // PAGE TRANSITION AND CLEANUP SYSTEM
 // ============================================================================
@@ -5428,15 +5347,19 @@ LaunchpadProMK3.shutdown = function () {
 //
 // cleanup dependency hierarchy:
 //   1. timers (hotcue sequences, loop verification)
-//   2. midi handlers (page-specific button mappings)
-//   3. engine connections (beat_active, play, loop_enabled, etc.)
-//   4. visual state (leds, row indicators)
+//   2. engine connections (beat_active, play, loop_enabled, etc.)
+//   3. visual state (leds, row indicators)
 //
 // why order matters:
 //   - timers may reference connections → cancel timers first
-//   - midi handlers may trigger connections → clear handlers before disconnecting
 //   - connections may update leds → disconnect before led clearing
 //   - premature led clearing causes visual glitches during transition
+//
+// midi input handlers need no cleanup phase: they are registered once at init
+// and self-dispatch on the current page. the pre-refactor design re-registered
+// empty handlers on every pad at each page switch, which never displaced the
+// real ones (input mappings are a multimap) and accumulated 160 dead callbacks
+// per switch
 //
 // conditional cleanup (performance optimization):
 //   only disconnect connections used by previous page
@@ -5490,12 +5413,7 @@ LaunchpadProMK3.selectPage = function (page) {
   try { LaunchpadProMK3.cancelLoopVerifyTimer(); } catch (e) {}
 
   // ========================================================================
-  // CLEANUP PHASE 2: midi handlers (prevent callbacks during transition)
-  // ========================================================================
-  try { LaunchpadProMK3.clearPageMidiHandlers(); } catch (e) {}
-
-  // ========================================================================
-  // CLEANUP PHASE 3: engine connections (conditional by page)
+  // CLEANUP PHASE 2: engine connections (conditional by page)
   // ========================================================================
   // page 3: scaled beat connections for bpm/tempo control
   if (page !== 3) {
