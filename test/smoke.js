@@ -105,7 +105,7 @@ function hotcueMatch(name) {
   return /^hotcue_(\d+)_(position|color|enabled|activate|activatecue|set|setcue|setloop|clear|type|status|end_position)$/.exec(name);
 }
 
-function hotcueSlot(group, num) {
+function hotcueSlot(group, _num) {
   if (!hotcueState[group]) hotcueState[group] = {};
   return hotcueState[group];
 }

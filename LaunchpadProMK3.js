@@ -822,11 +822,11 @@ const DEBUG = function (message, colour, linesbefore, linesafter) {
  * initialize LaunchpadProMK3 controller
  * called by Mixxx when controller is connected
  * MARK: init()
- * @param {string} id - controller ID from XML mapping
- * @param {boolean} debugging - true if --controller-debug flag is set
+ * @param {string} _id - controller ID from XML mapping (unused, positionally required)
+ * @param {boolean} _debugging - true if --controller-debug flag is set (unused)
  * @returns {void}
  */
-LaunchpadProMK3.init = function (id, debugging) {
+LaunchpadProMK3.init = function (_id, _debugging) {
   // initialize animation state
   LaunchpadProMK3.animationStateInitialized = {};
   LaunchpadProMK3.lastQuantizedStep = {};
@@ -1006,7 +1006,7 @@ LaunchpadProMK3.cleanupConnectionsForAllDecks = function(cleanupFn) {
  * @returns {function} MIDI input handler function
  */
 LaunchpadProMK3.createDeckButtonHandler = function(buttonIndex, orderIndex, deckNum) {
-  return (channel, control, value, status, _group) => {
+  return (channel, control, value, _status, _group) => {
     if (value === 0) return;
     
     // page 0: hotcue operations (alt+shift = clear all, shift = create multi, normal = select)
@@ -2664,7 +2664,7 @@ LaunchpadProMK3.handleLoopControl = function(channel, padAddress, gridPosition, 
  */
 LaunchpadProMK3.initMidiHandlers = function () {
   // shift modifier button (row2[0])
-  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.shift, (channel, control, value, status) => {
+  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.shift, (channel, control, value, _status) => {
     if (value !== 0) {
       LaunchpadProMK3.shiftHeld = true;
       // brighter sea green on press
@@ -2690,7 +2690,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
   LaunchpadProMK3.sendRGB(LaunchpadProMK3.buttons.shift, ...COLORS.RGB.SHIFT_OFF);
 
   // Alt modifier button (row1 pad 1)
-  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.alt, (channel, control, value, status) => {
+  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.alt, (channel, control, value, _status) => {
     if (value !== 0) {
       LaunchpadProMK3.altHeld = true;
       // Turn button darker when pressed
@@ -2708,7 +2708,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
   LaunchpadProMK3.sendRGB(LaunchpadProMK3.buttons.alt, ...COLORS.RGB.ALT_OFF);
 
   // Brightness controls and hotcue bank cycling
-  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.brightnessControlDown, (channel, control, value, status) => {
+  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.brightnessControlDown, (channel, control, value, _status) => {
     if (LaunchpadProMK3.row0BankActive === 'B') {
       LaunchpadProMK3.handleRow0BankB(0, value);
       return;
@@ -2723,7 +2723,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
       }
     }
   });
-  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.brightnessControlUp, (channel, control, value, status) => {
+  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.brightnessControlUp, (channel, control, value, _status) => {
     if (LaunchpadProMK3.row0BankActive === 'B') {
       LaunchpadProMK3.handleRow0BankB(1, value);
       return;
@@ -2775,14 +2775,14 @@ LaunchpadProMK3.initMidiHandlers = function () {
   setBtn(LaunchpadProMK3.buttons.deckButton4, d4);
 
   // Undo/Redo hotcue handlers
-  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.undoLastHotcue, (channel, control, value, status) => {
+  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.undoLastHotcue, (channel, control, value, _status) => {
     if (value !== 0) {
       LaunchpadProMK3.undoLastHotcue();
     }
   });
   // Initial LED for undo
   LaunchpadProMK3.sendRGB(LaunchpadProMK3.buttons.undoLastHotcue, ...COLORS.RGB.UNDO);
-  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.redoLastHotcue, (channel, control, value, status) => {
+  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.redoLastHotcue, (channel, control, value, _status) => {
     if (value !== 0) {
       LaunchpadProMK3.redoLastHotcue();
     }
@@ -2791,7 +2791,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
   LaunchpadProMK3.sendRGB(LaunchpadProMK3.buttons.redoLastHotcue, ...COLORS.RGB.REDO);
 
   // Keep playing mode toggle
-  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.keepPlayingMode, (channel, control, value, status) => {
+  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.keepPlayingMode, (channel, control, value, _status) => {
     if (value !== 0) {
       if (LaunchpadProMK3.keepPlayingMode) {
         LaunchpadProMK3.resetKeepPlayingMode();
@@ -2808,7 +2808,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
   LaunchpadProMK3.sendRGB(LaunchpadProMK3.buttons.keepPlayingMode, ...COLORS.RGB.KEEP_PLAYING_OFF);
 
   // Slip toggle (global)
-  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.slipToggle, (channel, control, value, status) => {
+  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.slipToggle, (channel, control, value, _status) => {
     if (value !== 0) {
       // Shift + Slip: clear loops/rolls on all decks (do not toggle slip state)
       if (LaunchpadProMK3.shiftHeld) {
@@ -2823,7 +2823,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
 
   // Page selection buttons (row2 pads 2-5)
   for (let i = 0; i < LaunchpadProMK3.pageButtonConfig.length; i += 1) {
-    midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.row2[i + 1], ((idx) => (channel, control, value, status, _group) => {
+    midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.row2[i + 1], ((idx) => (channel, control, value, _status, _group) => {
       if (value !== 0) { LaunchpadProMK3.handlePageButtonPress(idx); }
     })(i));
   }
@@ -2832,7 +2832,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
   LaunchpadProMK3.updateSlipStateFromEngine();
 
   // Hotcue color switching controls
-  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.hotcueColorSwitchPrev, (channel, control, value, status, group) => {
+  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.hotcueColorSwitchPrev, (channel, control, value, _status, _group) => {
     // altalt pages own row0 pads 2-7 for animation controls
     if (LaunchpadProMK3.currentPage === 8 || LaunchpadProMK3.currentPage === 9) return;
     if (LaunchpadProMK3.row0BankActive === 'B') {
@@ -2848,7 +2848,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
       LOG.debug("hotcue_focus_color_prev on " + targetChannel, C.G);
     }
   });
-  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.hotcueColorSwitchNext, (channel, control, value, status, group) => {
+  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.hotcueColorSwitchNext, (channel, control, value, _status, _group) => {
     // altalt pages own row0 pads 2-7 for animation controls
     if (LaunchpadProMK3.currentPage === 8 || LaunchpadProMK3.currentPage === 9) return;
     if (LaunchpadProMK3.row0BankActive === 'B') {
@@ -2869,7 +2869,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
   LaunchpadProMK3.sendRGB(LaunchpadProMK3.buttons.hotcueColorSwitchPrev, ...COLORS.RGB.HOTCUE_PREV); // prev = red
   LaunchpadProMK3.sendRGB(LaunchpadProMK3.buttons.hotcueColorSwitchNext, ...COLORS.RGB.HOTCUE_NEXT); // next = green
   // Toggle all effects (row0 pad 8)
-  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.allEffectsEnabled, (channel, control, value, status, group) => {
+  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.allEffectsEnabled, (channel, control, value, _status, _group) => {
     // altalt pages own row0 pads 2-7 for animation controls
     if (LaunchpadProMK3.currentPage === 8 || LaunchpadProMK3.currentPage === 9) return;
     if (LaunchpadProMK3.row0BankActive === 'B') {
@@ -2913,7 +2913,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
   }
 
   // Split cue controls
-  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.splitCueToggle, (channel, control, value, status, _group) => {
+  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.splitCueToggle, (channel, control, value, _status, _group) => {
     if (value !== 0) {
       if (!LaunchpadProMK3.splitCueUnVol) {
         LaunchpadProMK3.toggleSplitCue();
@@ -2931,7 +2931,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
       }
     }
   });
-  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.splitCueVolumeSwitch, (channel, control, value, status, _group) => {
+  midi.makeInputHandler(MIDI.CONTROL_CHANGE, LaunchpadProMK3.buttons.splitCueVolumeSwitch, (channel, control, value, _status, _group) => {
     if (value !== 0) { 
       LaunchpadProMK3.toggleSplitCueUnVol();
     }
@@ -2940,7 +2940,7 @@ LaunchpadProMK3.initMidiHandlers = function () {
   // row0 bank toggle pad (0x5A) - toggle between Bank A (default) and Bank B (deck controls)
   (function() {
     const pad = LaunchpadProMK3.buttons.reverseRollMomentary;
-    midi.makeInputHandler(MIDI.CONTROL_CHANGE, pad, (channel, control, value, status, _group) => {
+    midi.makeInputHandler(MIDI.CONTROL_CHANGE, pad, (channel, control, value, _status, _group) => {
       if (value !== 0) {
         LaunchpadProMK3.toggleRow0Bank();
       }
@@ -3075,7 +3075,7 @@ LaunchpadProMK3.Deck = function (deckNum) {
       // handler logic recalculates the actual hotcue from the live bank state, so a
       // single registration per physical pad covers all banks. registering for every
       // logical hotcue would multiply every press (and fire wrong beatjump controls)
-      input: (i <= LaunchpadProMK3.totalDeckHotcuePadsShown) ? midi.makeInputHandler(MIDI.NOTE_ON, padAddress, (channel, control, value, status) => {
+      input: (i <= LaunchpadProMK3.totalDeckHotcuePadsShown) ? midi.makeInputHandler(MIDI.NOTE_ON, padAddress, (channel, control, value, _status) => {
         if (value !== 0) { DEBUG("Deck(" + C.O + deckNum + C.RE + ") (input):   main pad press: " + C.O + padAddress + C.RE + "   loaded? " + C.O + engine.getValue(`${this.currentDeck}`, "track_loaded") + C.RE + "   value: " + C.O + value + C.RE + "   page: " + C.O + LaunchpadProMK3.currentPage + C.RE + ")", C.RE, 1); }
         // check the deck is loaded with a track, that the page is right, that it's a button press not release
         //if (engine.getValue(`${this.currentDeck}`,"track_loaded") !== 1 || value === 0) { return; }
@@ -3425,7 +3425,7 @@ LaunchpadProMK3.Deck = function (deckNum) {
     // repaint when the hotcue color changes (e.g. recolored in the GUI) - the
     // neutered ComponentsJS output used to cover this. color changes are rare,
     // so a full bank-aware repaint of the deck is cheap enough and always correct
-    engine.makeConnection(channel, "hotcue_" + hotcueNum + "_color", (value) => {
+    engine.makeConnection(channel, "hotcue_" + hotcueNum + "_color", (_value) => {
       if (LaunchpadProMK3.currentPage === 0) {
         const deckBank = LaunchpadProMK3.getDeckBank(deckNum);
         const currentBankStart = (deckBank - 1) * LaunchpadProMK3.totalDeckHotcuePadsShown + 1;
@@ -3468,7 +3468,7 @@ LaunchpadProMK3.Deck = function (deckNum) {
       // sendRGB: LaunchpadProMK3.sendRGB(this.sidepadAddress, 0x00, 0x00, 0xFF),
 
       // what to do when a sidepad is pressed
-      input: midi.makeInputHandler(0xB0, padAddress, (channel, control, value, status) => {
+      input: midi.makeInputHandler(0xB0, padAddress, (channel, control, value, _status) => {
         if (LaunchpadProMK3.currentPage === 0) {
           if (value !== 0) {
             const group = "[Channel" + deckNum + "]";
@@ -7077,7 +7077,7 @@ LaunchpadProMK3.setupScaledBeatConnections = function (deckNum) {
       channel,
       "beat_distance",
 
-      function (value, group, control) {
+      function (value, group, _control) {
         const deckNum = script.deckFromGroup(group); // CRITICAL: get deck for THIS event, assign to user-preferred 'deckNum'
         //DEBUG_SETUP_SCALED_BEAT("beat_distance raw: " + value.toFixed(3) + " for deck " + deckNum, C.P);
 
@@ -7187,7 +7187,7 @@ LaunchpadProMK3.setupSidepadBeatFlashing = function (deckNum) {
     LaunchpadProMK3.decks[deckNum].sidepadBeatConnection = engine.makeConnection(
       channel,
       "beat_active",
-      function (value, group, control) {
+      function (value, group, _control) {
         // Only flash if we're on page 1 or 2
         if (LaunchpadProMK3.currentPage !== 1 && LaunchpadProMK3.currentPage !== 2) {
           return;
@@ -7461,7 +7461,7 @@ LaunchpadProMK3.setupPage0SidepadFlashing = function (deckNum) {
     LaunchpadProMK3.decks[deckNum].page0SidepadBeatConnections[i] = engine.makeConnection(
       channel,
       "beat_active",
-      function (value, group, control) {
+      function (value, _group, _control) {
         if (LaunchpadProMK3.currentPage !== 0) return;
         // Only flash if cue is enabled
         let cueEnabled = engine.getValue(channel, cueControl);
@@ -7738,7 +7738,7 @@ LaunchpadProMK3.setupBeatjumpFlashing = function (deckNum) {
     LaunchpadProMK3.decks[deckNum].beatjumpBeatConnection = engine.makeConnection(
       channel,
       "beat_active",
-      function (value, group, control) {
+      function (value, group, _control) {
         // check if track is loaded and playing
         const trackLoaded = engine.getValue(group, "track_loaded");
         const isPlaying = engine.getValue(group, "play");
@@ -7759,7 +7759,7 @@ LaunchpadProMK3.setupBeatjumpFlashing = function (deckNum) {
     LaunchpadProMK3.decks[deckNum].beatjumpPlayConnection = engine.makeConnection(
       channel,
       "play",
-      function(value, group, control) {
+      function(value, group, _control) {
         const trackLoaded = engine.getValue(group, "track_loaded");
         if (trackLoaded !== 1) return;
         
@@ -7981,7 +7981,7 @@ LaunchpadProMK3.setupOneDeckLoopFlashing = function (deckNum) {
     LaunchpadProMK3.decks[deckNum].loopBeatConnection = engine.makeConnection(
       channel,
       "beat_active",
-      function (value, group, control) {
+      function (value, group, _control) {
         // check if track is loaded and playing
         const trackLoaded = engine.getValue(group, "track_loaded");
         const isPlaying = engine.getValue(group, "play");
@@ -8002,7 +8002,7 @@ LaunchpadProMK3.setupOneDeckLoopFlashing = function (deckNum) {
     LaunchpadProMK3.decks[deckNum].loopPlayConnection = engine.makeConnection(
       channel,
       "play",
-      function(value, group, control) {
+      function(value, group, _control) {
         const trackLoaded = engine.getValue(group, "track_loaded");
         if (trackLoaded !== 1) return;
         
@@ -8212,7 +8212,7 @@ LaunchpadProMK3.setupLoopPagesFlashing = function (deckNum) {
     LaunchpadProMK3.decks[deckNum].loopPagesBeatConnection = engine.makeConnection(
       channel,
       "beat_active",
-      function (value, group, control) {
+      function (value, group, _control) {
         // check if track is loaded and playing
         const trackLoaded = engine.getValue(group, "track_loaded");
         const isPlaying = engine.getValue(group, "play");
@@ -8233,7 +8233,7 @@ LaunchpadProMK3.setupLoopPagesFlashing = function (deckNum) {
     LaunchpadProMK3.decks[deckNum].loopPagesPlayConnection = engine.makeConnection(
       channel,
       "play",
-      function(value, group, control) {
+      function(value, group, _control) {
         const trackLoaded = engine.getValue(group, "track_loaded");
         if (trackLoaded !== 1) return;
         
