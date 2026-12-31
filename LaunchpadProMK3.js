@@ -5356,10 +5356,19 @@ LaunchpadProMK3.shutdown = function () {
   });
   
   // clear any global beat connections
-  try { 
-    LaunchpadProMK3.clearBeatConnections(); 
-  } catch (e) { 
-    LOG.error("failed to clear beat connections: " + e); 
+  try {
+    LaunchpadProMK3.clearBeatConnections();
+  } catch (e) {
+    LOG.error("failed to clear beat connections: " + e);
+  }
+
+  // clear animation page beat connections
+  try {
+    if (LaunchpadProMK3.anim && typeof LaunchpadProMK3.anim.cleanupBeatConnections === "function") {
+      LaunchpadProMK3.anim.cleanupBeatConnections();
+    }
+  } catch (e) {
+    LOG.error("failed to clear animation beat connections: " + e);
   }
   
   // clear MIDI input handlers to avoid lingering callbacks
