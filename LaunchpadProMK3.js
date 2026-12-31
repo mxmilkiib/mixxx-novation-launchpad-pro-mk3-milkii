@@ -3341,7 +3341,6 @@ LaunchpadProMK3.Deck = function (deckNum) {
             if (padIndexWithinSlice >= 0 && padIndexWithinSlice < 16) {
               // Map 0..15 to moves: columns 0..7 backward (128..1), 8..15 forward (128..1)
               const column = padIndexWithinSlice % 8; // 0..7
-              const isTopHalf = padIndexWithinSlice < 8; // rows within slice but we only care columns
               const beatAmounts = [128, 64, 32, 16, 8, 4, 2, 1];
               const beats = beatAmounts[column];
                 const direction = (padIndexWithinSlice < 8) ? "backward" : "forward";
@@ -3382,7 +3381,6 @@ LaunchpadProMK3.Deck = function (deckNum) {
       // how the lights of pads managed this way are changed
       sendRGB: function (color_obj) {
         if (LaunchpadProMK3.currentPage === 0) {
-          let deckLoaded = engine.getValue(channel, "track_loaded");
           // NOTE: bit shift >> 1 divides RGB values by 2 (reduces brightness by 50%)
           // This is intentional dimming for components.js hotcue button colors
           LaunchpadProMK3.sendRGB(this.padAddress, color_obj.red >> 1, color_obj.green >> 1, color_obj.blue >> 1);
@@ -3421,9 +3419,6 @@ LaunchpadProMK3.Deck = function (deckNum) {
             LaunchpadProMK3.setupSelectedDeckHotcues(selectedDeck);
           }
         }
-      }
-      if (value === 0) {
-
       }
     }); //end of makeConnection
 
@@ -3573,8 +3568,6 @@ LaunchpadProMK3.Deck = function (deckNum) {
     }
     // Removed blocking busy-wait; non-blocking to avoid 'step is still running'
     LaunchpadProMK3.decks[deckNum].firstTriggerOfPlayConnection = Date.now()
-    let scaleColoursRgb = []
-    let pads = LaunchpadProMK3.decks[deckNum].pads;
     // is the track being stopped, only handle BPM flash timers on page 2
     if (value === 0 && LaunchpadProMK3.currentPage === 3) {
       LOG.debug(">> play/stop: track is now in a stopped state on deck " + C.R + deckNum + C.RE + ", stopping all BPM timers..", C.R);
@@ -4921,8 +4914,6 @@ LaunchpadProMK3.getLoopGradientPalette = function (deckRgb, page) {
   const neutralA = [40, 40, 40];
   const neutralB = [60, 60, 60];
   const warm     = [200, 120, 40];
-  const blueAccent = [0, 0, 255]; // blue accent
-  const purpleAccent = [255, 0, 255]; // purple accent
 
   switch (page) {
     case 5: // reverse loop page: warm palette (red-shift allusion)
@@ -7039,7 +7030,6 @@ LaunchpadProMK3.updateBpmScalePage = function () {
       const channel = `[Channel${deckNum}]`;
       // Get all needed engine values in one batch
       const bpm = engine.getValue(channel, "bpm");
-      const isPlaying = bpm > 0 ? engine.getValue(channel, "play") : 0;
 
       // LaunchpadProMK3.bpmResetToDeck(deckNum);
       LaunchpadProMK3.setupScaledBeatConnections(deckNum);
@@ -7190,9 +7180,7 @@ LaunchpadProMK3.setupSidepadBeatFlashing = function (deckNum) {
   // Only set up if not already connected
   if (!LaunchpadProMK3.decks[deckNum].sidepadBeatConnection) {
     let channel = "[Channel" + deckNum + "]";
-    let deckColour = LaunchpadProMK3.decks[deckNum].deckColour;
-    let deckRgb = LaunchpadProMK3.hexToRGB(deckColour);
-    
+
     // Get the sidepad addresses for this deck
     let deckSidepads = LaunchpadProMK3.decks[deckNum].deckSidepadAddresses;
     
@@ -8128,18 +8116,11 @@ LaunchpadProMK3.performLoopPagesFlashing = function(deckNum) {
     const rowWithinSlice = Math.floor(padIndexWithinSlice / 8);   // 0-1 (top/bottom half)
     const colWithinSlice = padIndexWithinSlice % 8;               // 0-7 (left to right)
     
-    // determine if this is reverse or forward based on current page and row
-    let isReverse;
-    if (LaunchpadProMK3.currentPage === 5) {
-      // page 5: reverse loops
-      isReverse = true;
-    } else if (LaunchpadProMK3.currentPage === 4) {
-      // page 4: forward loops  
-      isReverse = false;
-    } else {
+    // loop pages flashing only applies to page 4 (forward loops) and page 5 (reverse loops)
+    if (LaunchpadProMK3.currentPage !== 5 && LaunchpadProMK3.currentPage !== 4) {
       continue; // shouldn't happen
     }
-    
+
     // map to size index using the same logic as handleLoopControl for non-oneDeck pages
     const sizes = loopJumpSizes;
     let sizeIndex;
