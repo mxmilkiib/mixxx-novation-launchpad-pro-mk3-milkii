@@ -8443,20 +8443,36 @@ LaunchpadProMK3.resetKeepPlayingMode = function() {
  * @returns {void}
  */
 LaunchpadProMK3.printReadme = function () {
-  LOG.debug("", 1, 0, null, C.RE);
-  LOG.debug("┌─── LaunchpadProMK3 Controller Script ───┐", C.C);
-  LOG.debug("│ Features:                               │", C.W);
-  LOG.debug("│ • Hotcues: 36/deck (3 banks)            │", C.W);
-  LOG.debug("│ • One-Deck mixed controls               │", C.W);
-  LOG.debug("│ • Intro/Outro markers on sidepads       │", C.W);
-  LOG.debug("│ • BPM scaling & Beatjump                │", C.W);
-  LOG.debug("│ • Loop move/resize; roll & exit modes   │", C.W);
-  LOG.debug("│ • Undo/Redo; Keep Playing; Slip; FX     │", C.W);
-  LOG.debug("│ Pages: 0 Hotcues | 1 One-Deck | 2 Beat  │", C.G);
-  LOG.debug("│        3 BPM | 4/5 Loops | 6 Move | 7   │", C.G);
-  LOG.debug("│        Resize | 8/9 Animations          │", C.G);
-  LOG.debug("└─── by Milkii ───────────────────────────┘", C.C);
-  LOG.debug("", 1, 0, null, C.RE);
+  const W = C.LG;
+  const H = C.PC;
+  const S = C.GR;
+  const V = C.PB;
+  print("");
+  print(H + "┌──────────────────────────────────────────────────────────────────────┐" + C.RE);
+  print(H + "│" + "                  LaunchpadProMK3 Controller Script                   " + H + "│" + C.RE);
+  print(H + "│" + "                              by Milkii                               " + H + "│" + C.RE);
+  print(H + "├──────────────────────────────────────────────────────────────────────┤" + C.RE);
+  print(H + "│" + W + " HOTCUES                                                              " + H + "│" + C.RE);
+  print(H + "│" + S + "  • 36/deck across 3 banks (banks 1-2: 1-32, bank 3: 33-36)           " + H + "│" + C.RE);
+  print(H + "│" + S + "  • delete: Shift+pad  |  clear all: Alt+Shift+deck button            " + H + "│" + C.RE);
+  print(H + "│" + S + "  • multi-hotcue create: 6 leadup + drop + 1 outro (8 total)          " + H + "│" + C.RE);
+  print(H + "│" + S + "  • full undo/redo  |  keep playing mode  |  triggerControl beatjumps " + H + "│" + C.RE);
+  print(H + "├──────────────────────────────────────────────────────────────────────┤" + C.RE);
+  print(H + "│" + W + " PAGES                                                                " + H + "│" + C.RE);
+  print(H + "│" + V + "   0" + S + " hotcues                       " + V + "   1" + S + " one-deck mixed controls          " + H + "│" + C.RE);
+  print(H + "│" + V + "   2" + S + " beatjump                      " + V + "   3" + S + " BPM scaling & tempo correction   " + H + "│" + C.RE);
+  print(H + "│" + V + "   4" + S + " forward loops                 " + V + "   5" + S + " reverse loops                    " + H + "│" + C.RE);
+  print(H + "│" + V + "   6" + S + " loop move                     " + V + "   7" + S + " loop resize                      " + H + "│" + C.RE);
+  print(H + "│" + V + "   8-9" + S + " altalt pages (Alt + row2 page buttons)   10-11 reserved        " + H + "│" + C.RE);
+  print(H + "├──────────────────────────────────────────────────────────────────────┤" + C.RE);
+  print(H + "│" + W + " CONTROLS                                                             " + H + "│" + C.RE);
+  print(H + "│" + S + "  row0 bank a: brightness, hotcue colour, swatch, loop modes, FX      " + H + "│" + C.RE);
+  print(H + "│" + S + "  row0 bank b: cue, play, beats-translate, undo/redo seek, load, lib  " + H + "│" + C.RE);
+  print(H + "│" + S + "  row1: Alt | deck select/multi-cue | redo-hc | slip | split-cue      " + H + "│" + C.RE);
+  print(H + "│" + S + "  row2: Shift | page select | undo-hc | keep-playing | split-cue-vol  " + H + "│" + C.RE);
+  print(H + "│" + S + "  sidepads p0: intro/outro markers  |  p1: loop move & resize         " + H + "│" + C.RE);
+  print(H + "└──────────────────────────────────────────────────────────────────────┘" + C.RE);
+  print("");
 };
 
 
