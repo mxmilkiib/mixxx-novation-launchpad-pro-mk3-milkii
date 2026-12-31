@@ -4080,7 +4080,7 @@ LaunchpadProMK3.bindAnimationRow0Controls = function () {
         // normal: start continuous speed decrease
         LaunchpadProMK3.anim.adjustSpeed(-0.25);
         if (_animSpeedHoldTimer) { 
-          try { engine.stopTimer(_animSpeedHoldTimer); } catch (e) {}
+          try { engine.stopTimer(_animSpeedHoldTimer); } catch (_e) { /* timer already stopped or never started */ }
           _animSpeedHoldTimer = null; 
         }
         _animSpeedHoldTimer = engine.beginTimer(TIMING.ANIMATION_SPEED_HOLD_STEP, function () { 
@@ -4091,7 +4091,7 @@ LaunchpadProMK3.bindAnimationRow0Controls = function () {
     } else {
       // release: stop speed timer
       if (_animSpeedHoldTimer) { 
-        try { engine.stopTimer(_animSpeedHoldTimer); } catch (e) {}
+        try { engine.stopTimer(_animSpeedHoldTimer); } catch (_e) { /* timer already stopped or never started */ }
         _animSpeedHoldTimer = null; 
       }
       refreshRow0Colors();
@@ -5143,7 +5143,7 @@ LaunchpadProMK3.applyLinearGradientToSpecificPads = function (deck, pads, startR
         if (LaunchpadProMK3.currentPage === 1 && deck === (LaunchpadProMK3.oneDeckCurrent || 1)) {
           dimRatio = LaunchpadProMK3.oneDeckUnloadedDimscale;
         }
-      } catch (e) {}
+      } catch (_e) { /* fall back to default dim ratio */ }
       rgb = LaunchpadProMK3.darkenRGBColour(rgb, dimRatio);
     }
     // Apply extra dimming factor for loop pads on one-deck page
@@ -5183,7 +5183,7 @@ LaunchpadProMK3.applySplitGradientToSpecificPads = function (deck, pads, gradSta
         if (LaunchpadProMK3.currentPage === 1 && deck === (LaunchpadProMK3.oneDeckCurrent || 1)) {
           dimRatio = LaunchpadProMK3.oneDeckUnloadedDimscale;
         }
-      } catch (e) {}
+      } catch (_e) { /* fall back to default dim ratio */ }
       rgb = LaunchpadProMK3.darkenRGBColour(rgb, dimRatio);
     }
     // Apply extra dimming factor for loop pads on one-deck page
@@ -5400,8 +5400,8 @@ LaunchpadProMK3.selectPage = function (page) {
   // ========================================================================
   // CLEANUP PHASE 1: timers (highest priority, may reference connections)
   // ========================================================================
-  try { LaunchpadProMK3.cancelAllHotcueSequenceTimers(); } catch (e) {}
-  try { LaunchpadProMK3.cancelLoopVerifyTimer(); } catch (e) {}
+  try { LaunchpadProMK3.cancelAllHotcueSequenceTimers(); } catch (_e) { /* cleanup is best-effort */ }
+  try { LaunchpadProMK3.cancelLoopVerifyTimer(); } catch (_e) { /* cleanup is best-effort */ }
 
   // ========================================================================
   // CLEANUP PHASE 2: engine connections (conditional by page)
@@ -6141,7 +6141,7 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
   let idx = 0;
 
   // proactively cancel any in-flight sequence for this deck
-  try { LaunchpadProMK3.cancelHotcueSequenceTimer(deck); } catch (e) {}
+  try { LaunchpadProMK3.cancelHotcueSequenceTimer(deck); } catch (_e) { /* cleanup is best-effort */ }
   // initialize per-deck cancellation token and store a local reference
   const token = {};
   LaunchpadProMK3._hotcueSequenceTokens[deck] = token;
@@ -6168,7 +6168,7 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
     }
     if (idx >= steps.length) {
       // Sequence finished: restore original play position
-      try { engine.setValue(group, "playposition", originalPlayPosition); } catch (e) {}
+      try { engine.setValue(group, "playposition", originalPlayPosition); } catch (_e) { /* best-effort position restore */ }
       LaunchpadProMK3._hotcueSequenceTimers[deck] = null;
       if (LaunchpadProMK3._hotcueSequenceTokens) { LaunchpadProMK3._hotcueSequenceTokens[deck] = null; }
       // flush whatever the sequence created as one atomic undo operation
@@ -6194,7 +6194,7 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
       LOG.debug(`createLeadupDropHotcues: singleControl ${C.O}${singleControl}`, 1, 0, null, C.G);
       const trimmedControl = singleControl.trim();
       if (trimmedControl) {
-        try { script.triggerControl(group, trimmedControl, TIMING.TRIGGER_CONTROL_STANDARD); } catch (e) { try { engine.setValue(group, trimmedControl, 1); } catch (e2) {} }
+        try { script.triggerControl(group, trimmedControl, TIMING.TRIGGER_CONTROL_STANDARD); } catch (_e) { try { engine.setValue(group, trimmedControl, 1); } catch (_e2) { /* control not settable either way */ } }
         LOG.debug(`createLeadupDropHotcues: ${C.O}${trimmedControl}${C.RE}`, 1, 0, null, C.G);
       }
     }
@@ -6210,7 +6210,7 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
       // Abort if sequence was canceled mid-tick
       if (LaunchpadProMK3._hotcueSequenceTokens && LaunchpadProMK3._hotcueSequenceTokens[deck] !== token) {
         LOG.debug("createLeadupDropHotcues: timer fired after cancel; abort", C.Y);
-        try { engine.setValue(group, "playposition", originalPlayPosition); } catch (e) {}
+        try { engine.setValue(group, "playposition", originalPlayPosition); } catch (_e) { /* best-effort position restore */ }
         flushSequenceUndo();
         LaunchpadProMK3.updateHotcuePages(deck);
         return;
@@ -6274,7 +6274,7 @@ LaunchpadProMK3.createLeadupDropHotcues = function (deck, value) {
       // Check cancellation before proceeding to next step
       if (LaunchpadProMK3._hotcueSequenceTokens && LaunchpadProMK3._hotcueSequenceTokens[deck] !== token) {
         LOG.debug("createLeadupDropHotcues: canceled before next step; stop", C.Y);
-        try { engine.setValue(group, "playposition", originalPlayPosition); } catch (e) {}
+        try { engine.setValue(group, "playposition", originalPlayPosition); } catch (_e) { /* best-effort position restore */ }
         flushSequenceUndo();
         LaunchpadProMK3.updateHotcuePages(deck);
         return;
@@ -6577,7 +6577,7 @@ LaunchpadProMK3.updateOneDeckPage = function () {
           LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[2], 0x7F, 0x00, 0x00); // prev = red
           LaunchpadProMK3.sendRGB(LaunchpadProMK3.row0[3], 0x00, 0x7F, 0x00); // next = green
         }
-      } catch (e) {}
+      } catch (_e) { /* indicator repaint is best-effort */ }
       // Handlers for row0[0]/[1] are already attached in initExtras(); no need to reattach here
       // Setup and paint loop mode switch on row0[5] (SET) and row0[6] (ROLL)
       try { LaunchpadProMK3.setupRow0LoopModeSwitch(); } catch (e) { DEBUG("setupRow0LoopModeSwitch exception: " + e, C.Y); }
@@ -6777,7 +6777,7 @@ LaunchpadProMK3.setupOneDeckBeatjumpLighting = function(selectedDeck) {
           if (LaunchpadProMK3.currentPage === 1 && selectedDeck === (LaunchpadProMK3.oneDeckCurrent || 1)) {
             dimRatio = LaunchpadProMK3.oneDeckUnloadedDimscale;
           }
-        } catch (e) {}
+        } catch (_e) { /* fall back to default dim ratio */ }
         toSend = LaunchpadProMK3.darkenRGBColour(toSend, dimRatio);
       }
       
